@@ -220,6 +220,21 @@ function requireIDPApprovalPermission(req, res, next) {
   };
 }
 
+// Can this user open a CL or IDP record? `header` is the raw cl_headers / idp_headers row.
+// HR and Admin see everything; otherwise the employee, anyone named on the record, and
+// anyone the approval rules let act for that employee (canApproveFn) may view it.
+async function canViewRecord(user, header, canApproveFn) {
+  if (!user || !header) return false;
+  const roles = Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role];
+  if (roles.includes('HR') || roles.includes('Admin')) return true;
+
+  const uid = Number(user.id);
+  const named = [header.employee_id, header.supervisor_id, header.manager_id, header.am_id];
+  if (named.some((v) => v != null && Number(v) === uid)) return true;
+
+  return canApproveFn(uid, Number(header.employee_id));
+}
+
 // Allow access if requesting own resource (req.params.id) or if user has one of the allowed roles
 function allowSelfOrRole(...allowedRoles) {
   const roles = allowedRoles.filter(Boolean);
@@ -248,6 +263,7 @@ module.exports = {
   allowSelfOrRole,
   canApproveCLForEmployee,
   canApproveIDPForEmployee,
+  canViewRecord,
   requireCLApprovalPermission,
   requireIDPApprovalPermission
 };

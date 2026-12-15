@@ -123,6 +123,8 @@ async function getEmployeeIDPs(req, res, next) {
 }
 // src/controllers/idp.controller.js
 const idpService = require('../services/idp.service');
+const { db } = require('../config/db');
+const { canViewRecord, canApproveIDPForEmployee } = require('../middleware/auth.middleware');
 
 // GET /api/idp/:id
 async function getById(req, res, next) {
@@ -130,6 +132,14 @@ async function getById(req, res, next) {
     const id = Number(req.params.id);
     if (!id) {
       return res.status(400).json({ message: 'Invalid IDP id' });
+    }
+
+    const [headers] = await db.query('SELECT * FROM idp_headers WHERE id = ?', [id]);
+    if (!headers.length) {
+      return res.status(404).json({ message: 'IDP not found' });
+    }
+    if (!(await canViewRecord(req.user, headers[0], canApproveIDPForEmployee))) {
+      return res.status(403).json({ message: 'You do not have access to this IDP' });
     }
 
     const idp = await idpService.getById(id);

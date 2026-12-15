@@ -11,6 +11,7 @@ const path = require('path');
 // ✅ imports
 const routes = require('./routes/index');
 const { errorHandler } = require('./middleware/error.middleware');
+const { requireAuth } = require('./middleware/auth.middleware');
 
 // ✅ FIRST create app
 const app = express();
@@ -21,7 +22,8 @@ app.use(express.json());
 app.use(morgan('dev'));
 
 // static
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Uploaded CL/IDP PDFs are only served to logged-in users (Bearer token).
+app.use('/uploads', requireAuth, express.static(path.join(__dirname, 'uploads')));
 
 // ✅ mount API routes (AFTER app is created)
 app.use('/api', routes);

@@ -1,6 +1,21 @@
 const clService = require('../services/cl.service');
 const { db } = require('../config/db'); // Needed to check department has_am
 const path = require('path');           // for building file path
+const { canViewRecord, canApproveCLForEmployee } = require('../middleware/auth.middleware');
+
+// Responds 404/403 and returns false when the CL is missing or the user may not view it.
+async function ensureCanViewCL(req, res, id) {
+  const [rows] = await db.query('SELECT * FROM cl_headers WHERE id = ?', [id]);
+  if (!rows.length) {
+    res.status(404).json({ message: 'CL not found' });
+    return false;
+  }
+  if (!(await canViewRecord(req.user, rows[0], canApproveCLForEmployee))) {
+    res.status(403).json({ message: 'You do not have access to this CL' });
+    return false;
+  }
+  return true;
+}
 
 // =====================================
 // GET CL BY ID
@@ -9,6 +24,7 @@ async function getById(req, res, next) {
   try {
     const id = Number(req.params.id);
     if (!id) return res.status(400).json({ message: 'Invalid CL id' });
+    if (!(await ensureCanViewCL(req, res, id))) return;
 
     const cl = await clService.getById(id);
     if (!cl) return res.status(404).json({ message: 'CL not found' });
@@ -559,6 +575,7 @@ async function getCLAuditTrail(req, res, next) {
   try {
     const clId = Number(req.params.id);
     if (!clId) return res.status(400).json({ message: 'Invalid CL id' });
+    if (!(await ensureCanViewCL(req, res, clId))) return;
 
     const trail = await clService.getCLAuditTrail(clId);
     res.json(trail);
