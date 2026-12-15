@@ -10,7 +10,6 @@ import {
   ArrowRightOnRectangleIcon,
   ClipboardDocumentCheckIcon,
   CheckCircleIcon,
-  ArrowsPointingOutIcon,
   Squares2X2Icon,
   ClockIcon,
   UserIcon,
@@ -21,12 +20,78 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   ExclamationTriangleIcon,
+  CalendarDaysIcon,
+  ArrowDownTrayIcon,
+  ArrowUturnLeftIcon,
+  InformationCircleIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline';
 import '../../index.css';
-import '../../App.css'; 
+import '../../App.css';
 import ProficiencyTable from '../../components/ProficiencyGuide';
 import { displayStatus } from '../../utils/statusHelper';
 import { COMPLETION_STATUS_OPTIONS } from '../Shared/idpConstants';
+import {
+  SidebarShell,
+  SidebarBrand,
+  MenuButton,
+  PanelShortcuts,
+  PanelHeader,
+  StatCard,
+  SectionHeader,
+  EmptyState,
+  FilterTabs,
+  ModuleTag,
+  Spinner,
+  LoadingState,
+  Dialog,
+  Th,
+  Td,
+} from '../../components/DashboardUI';
+import {
+  ALERT_ERROR,
+  ALERT_SUCCESS,
+  BADGE,
+  BADGE_TONES,
+  BTN_LINK,
+  BTN_PRIMARY,
+  BTN_ROW,
+  BTN_SECONDARY,
+  CARD,
+  INPUT,
+  LABEL,
+  LOGOUT_BUTTON_BLUE,
+  RIGHT_PANEL,
+  SELECT,
+  TABLE,
+  TABLE_WRAP,
+  TBODY,
+  THEAD,
+  TR,
+  navItemClass,
+  notificationItemClass,
+  statusBadgeClass,
+} from '../../components/dashboardStyles';
+
+// Sidebar sub-items (status sections). The module button above
+// them carries the blue active state; the selected section gets a neutral highlight.
+const SIDEBAR_FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+
+function sidebarSubItemClass(active) {
+  return (
+    `flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-xs font-medium transition-colors duration-150 ${SIDEBAR_FOCUS} ` +
+    (active ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800 hover:text-white')
+  );
+}
+
+const SIDEBAR_COUNT = 'rounded bg-blue-700 px-1.5 py-px text-[11px] font-semibold tabular-nums text-white';
+const SIDEBAR_HEADING = 'mb-1 mt-3 px-3 text-[11px] font-semibold uppercase tracking-wide text-blue-200';
+
+// Compact rows-per-page select for the pagination bars.
+const PAGE_SIZE_SELECT =
+  'h-8 rounded-md border border-gray-300 bg-white pl-2 pr-8 text-sm text-gray-800 transition-colors duration-150 ' +
+  'hover:border-gray-400 focus:border-blue-600 focus:outline-none focus:ring-3 focus:ring-blue-600/15';
+const PAGINATION_BAR = 'mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3';
 
 function HRDashboard() {
   // Initialize user from localStorage
@@ -102,7 +167,8 @@ function HRDashboard() {
   const [showClInReview, setShowClInReview] = useState(false);
   const [showIdpAction, setShowIdpAction] = useState(false);
   const [showIdpInReview, setShowIdpInReview] = useState(false);
-  
+  const [navOpen, setNavOpen] = useState(false); // mobile/tablet nav drawer
+
   // Date search state
   const [dateSearch, setDateSearch] = useState({
     startDate: '',
@@ -762,30 +828,35 @@ function HRDashboard() {
   }
 
   return (
-    <div className="flex h-screen bg-white">
+    <div className="flex h-screen bg-white text-gray-800">
       {/* LEFT SIDEBAR */}
-      <aside className="w-56 bg-blue-900 border-r border-blue-800 flex flex-col overflow-y-auto" style={{scrollbarWidth: 'none', msOverflowStyle: 'none'}}>
-        <div className="p-4 border-b border-blue-800">
-          <h2 className="text-xl font-semibold text-white">FUTURA</h2>
-          
-          <div className="mt-3">
-            <label className="block text-xs font-medium text-blue-200 mb-1">Filter by Department</label>
+      <SidebarShell
+        tone="blue" open={navOpen} onClose={() => setNavOpen(false)} label="HR navigation">
+        <SidebarBrand tone="blue" subtitle="HR Portal" onClose={() => setNavOpen(false)} />
+
+        <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {/* Department filter */}
+          <div className="border-b border-blue-800 px-3 py-4">
+            <label htmlFor="hr-dept-search" className="mb-1.5 block px-1 text-xs font-medium text-blue-200">
+              Filter by department
+            </label>
             <div>
               <input
+                id="hr-dept-search"
                 type="text"
                 value={departmentSearch}
                 onChange={(e) => setDepartmentSearch(e.target.value)}
                 onFocus={() => setIsDepartmentSearchFocused(true)}
                 onBlur={() => setTimeout(() => setIsDepartmentSearchFocused(false), 150)}
-                placeholder="Search departments..."
-                className="w-full px-3 py-2 border border-blue-700 bg-blue-800 text-white placeholder-blue-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Search departments…"
+                className="block h-9 w-full rounded-md border border-blue-700 bg-blue-800 px-3 text-sm text-white placeholder:text-blue-300 transition-colors duration-150 focus:border-blue-400 focus:outline-none focus:ring-3 focus:ring-blue-400/40"
               />
-              
+
               {/* Show dropdown when focused or when typing */}
               {(isDepartmentSearchFocused || departmentSearch) && (
-                <div className="mt-1 bg-blue-700 border border-blue-600 rounded max-h-32 overflow-y-auto" style={{scrollbarWidth: 'none', msOverflowStyle: 'none'}}>
-                  <div 
-                    className={`px-3 py-1.5 text-xs cursor-pointer hover:bg-blue-600 ${selectedDepartment === 'ALL' ? 'bg-blue-600' : ''}`}
+                <div className="no-scrollbar mt-1 max-h-40 overflow-y-auto rounded-md border border-blue-600 bg-blue-700 py-1">
+                  <div
+                    className={`cursor-pointer px-3 py-1.5 text-xs transition-colors duration-150 hover:bg-blue-600 hover:text-white ${selectedDepartment === 'ALL' ? 'bg-blue-600 text-white' : 'text-blue-100'}`}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       setSelectedDepartment('ALL');
@@ -793,7 +864,7 @@ function HRDashboard() {
                       setIsDepartmentSearchFocused(false);
                     }}
                   >
-                    <span className="text-white">All Departments ({allIncomingCL.length} CLs, {allIncomingIDP.length} IDPs)</span>
+                    <span>All Departments ({allIncomingCL.length} CLs, {allIncomingIDP.length} IDPs)</span>
                   </div>
                   {(departmentSearch ? filteredDepartments : departments).map(dept => {
                     const clCount = allIncomingCL.filter(item => item.department_name === dept).length;
@@ -801,7 +872,7 @@ function HRDashboard() {
                     return (
                       <div
                         key={dept}
-                        className={`px-3 py-1.5 text-xs cursor-pointer hover:bg-blue-600 ${selectedDepartment === dept ? 'bg-blue-600' : ''}`}
+                        className={`cursor-pointer px-3 py-1.5 text-xs transition-colors duration-150 hover:bg-blue-600 hover:text-white ${selectedDepartment === dept ? 'bg-blue-600 text-white' : 'text-blue-100'}`}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
                           setSelectedDepartment(dept);
@@ -809,94 +880,90 @@ function HRDashboard() {
                           setIsDepartmentSearchFocused(false);
                         }}
                       >
-                        <span className="text-white">{dept} ({clCount} CLs, {idpCount} IDPs)</span>
+                        <span>{dept} ({clCount} CLs, {idpCount} IDPs)</span>
                       </div>
                     );
                   })}
                 </div>
               )}
-              
+
               {/* Show current selection when not searching and not focused */}
               {!departmentSearch && !isDepartmentSearchFocused && (
-                <div className="mt-2 px-3 py-2 bg-blue-700 rounded text-xs text-white">
-                  Current: {selectedDepartment === 'ALL' ? 
-                    `All Departments (${allIncomingCL.length} CLs, ${allIncomingIDP.length} IDPs)` : 
+                <div className="mt-2 rounded-md border border-blue-800 px-3 py-2 text-xs text-blue-100">
+                  <span className="text-blue-200">Current: </span>
+                  {selectedDepartment === 'ALL' ?
+                    `All Departments (${allIncomingCL.length} CLs, ${allIncomingIDP.length} IDPs)` :
                     `${selectedDepartment} (${allIncomingCL.filter(item => item.department_name === selectedDepartment).length} CLs, ${allIncomingIDP.filter(item => item.department_name === selectedDepartment).length} IDPs)`
                   }
                 </div>
               )}
             </div>
           </div>
-        </div>
 
-        <nav className="p-4 space-y-4 overflow-y-auto max-h-[calc(100vh-8rem)]" style={{scrollbarWidth: 'none', msOverflowStyle: 'none'}}>
-          {/* Employee Management (moved to header) */}
+          <nav className="flex-1 space-y-5 p-3">
+            {/* Employee Management (moved to header) */}
 
-          {/* Competency Leveling */}
-          <div className="space-y-1">
-            <button
-              onClick={() => { setActiveModule('CL'); setActiveSection('ALL'); }}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded
-                         text-blue-100 hover:bg-blue-800 transition"
-            >
-              <ClipboardDocumentCheckIcon className="w-5 h-5 text-white" />
-              <span className="whitespace-nowrap">Competency Leveling</span>
-            </button>
-
-            {/* CL Sections */}
-            <div className="pr-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-200 mb-2 px-3">
-                CL Sections
-              </p>
-
+            {/* Competency Leveling */}
+            <div>
               <button
                 type="button"
+                data-nav-item
                 onClick={() => { setActiveModule('CL'); setActiveSection('ALL'); }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition
-                  ${activeSection === 'ALL' ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                aria-current={activeModule === 'CL' ? 'page' : undefined}
+                className={navItemClass(activeModule === 'CL', 'blue')}
               >
-                <span className="flex items-center gap-2">
-                  <Squares2X2Icon className="w-4 h-4" />
-                  All
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">
-                  {sectionCounts.ALL || 0}
-                </span>
+                <ClipboardDocumentCheckIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="whitespace-nowrap">Competency Leveling</span>
               </button>
 
-              {/* Grouped: Action Required */}
-              <div className="mt-1 space-y-1">
+              {/* CL Sections */}
+              <p className={SIDEBAR_HEADING}>CL sections</p>
+
+              <div className="space-y-0.5">
+                <button
+                  type="button"
+                  data-nav-item
+                  onClick={() => { setActiveModule('CL'); setActiveSection('ALL'); }}
+                  className={sidebarSubItemClass(activeModule === 'CL' && activeSection === 'ALL')}
+                >
+                  <span className="flex items-center gap-2">
+                    <Squares2X2Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    All
+                  </span>
+                  <span className={SIDEBAR_COUNT}>{sectionCounts.ALL || 0}</span>
+                </button>
+
+                {/* Grouped: Action Required */}
                 <button
                   type="button"
                   onClick={() => setShowClAction((v) => !v)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition ${showClAction ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                  aria-expanded={showClAction}
+                  className={sidebarSubItemClass(false)}
                 >
                   <span className="flex items-center gap-2">
-                    {(showClAction ? <ChevronDownIcon className="w-4 h-4" /> : <ChevronRightIcon className="w-4 h-4" />)}
-                    <ExclamationTriangleIcon className="w-4 h-4" />
+                    {(showClAction ? <ChevronDownIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />)}
+                    <ExclamationTriangleIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     Action Required
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">{clActionRequiredCount}</span>
+                  <span className={SIDEBAR_COUNT}>{clActionRequiredCount}</span>
                 </button>
                 {showClAction && (
-                  <div className="ml-6 space-y-1">
+                  <div className="ml-4 space-y-0.5 border-l border-blue-800 pl-2">
                     {CL_STATUS_SECTIONS.filter(s => ['DRAFT', 'RETURNED', 'PENDING_HR'].includes(s.key)).map(({ key, label, icon }) => {
                       const Icon = icon;
                       return (
                         <button
                           key={key}
                           type="button"
+                          data-nav-item
                           onClick={() => { setActiveModule('CL'); setActiveSection(key); }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition
-                            ${activeSection === key ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                          className={sidebarSubItemClass(activeModule === 'CL' && activeSection === key)}
                         >
                           <span className="flex items-center gap-2">
-                            <Icon className="w-4 h-4" />
+                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {label}
                           </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">
-                            {sectionCounts[key] || 0}
-                          </span>
+                          <span className={SIDEBAR_COUNT}>{sectionCounts[key] || 0}</span>
                         </button>
                       );
                     })}
@@ -907,34 +974,33 @@ function HRDashboard() {
                 <button
                   type="button"
                   onClick={() => setShowClInReview((v) => !v)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition ${showClInReview ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                  aria-expanded={showClInReview}
+                  className={sidebarSubItemClass(false)}
                 >
                   <span className="flex items-center gap-2">
-                    {(showClInReview ? <ChevronDownIcon className="w-4 h-4" /> : <ChevronRightIcon className="w-4 h-4" />)}
-                    <ClockIcon className="w-4 h-4" />
+                    {(showClInReview ? <ChevronDownIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />)}
+                    <ClockIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     In Review
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">{clInReviewCount}</span>
+                  <span className={SIDEBAR_COUNT}>{clInReviewCount}</span>
                 </button>
                 {showClInReview && (
-                  <div className="ml-6 space-y-1">
+                  <div className="ml-4 space-y-0.5 border-l border-blue-800 pl-2">
                     {CL_STATUS_SECTIONS.filter(s => ['PENDING_SUPERVISOR', 'PENDING_MANAGER', 'PENDING_AM', 'PENDING_EMPLOYEE'].includes(s.key)).map(({ key, label, icon }) => {
                       const Icon = icon;
                       return (
                         <button
                           key={key}
                           type="button"
+                          data-nav-item
                           onClick={() => { setActiveModule('CL'); setActiveSection(key); }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition
-                            ${activeSection === key ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                          className={sidebarSubItemClass(activeModule === 'CL' && activeSection === key)}
                         >
                           <span className="flex items-center gap-2">
-                            <Icon className="w-4 h-4" />
+                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {label}
                           </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">
-                            {sectionCounts[key] || 0}
-                          </span>
+                          <span className={SIDEBAR_COUNT}>{sectionCounts[key] || 0}</span>
                         </button>
                       );
                     })}
@@ -948,68 +1014,66 @@ function HRDashboard() {
                     <button
                       key={key}
                       type="button"
+                      data-nav-item
                       onClick={() => { setActiveModule('CL'); setActiveSection(key); }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition
-                        ${activeSection === key ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                      className={sidebarSubItemClass(activeModule === 'CL' && activeSection === key)}
                     >
                       <span className="flex items-center gap-2">
-                        <Icon className="w-4 h-4" />
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {label}
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">
-                        {sectionCounts[key] || 0}
-                      </span>
+                      <span className={SIDEBAR_COUNT}>{sectionCounts[key] || 0}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
-          </div>
 
-          {/* IDP */}
-          <div>
-            <button
-              onClick={() => { setActiveModule('IDP'); setActiveIDPSection('ALL'); }}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded
-                         ${activeModule === 'IDP' ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'} transition`}
-            >
-              <BookOpenIcon className="w-5 h-5 text-white" />
-              <span>IDP Leveling</span>
-            </button>
-
-            <div className="pr-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-200 mb-2 px-3">
-                IDP Sections
-              </p>
+            {/* IDP */}
+            <div>
               <button
                 type="button"
+                data-nav-item
                 onClick={() => { setActiveModule('IDP'); setActiveIDPSection('ALL'); }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition
-                  ${activeIDPSection === 'ALL' ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                aria-current={activeModule === 'IDP' ? 'page' : undefined}
+                className={navItemClass(activeModule === 'IDP', 'blue')}
               >
-                <span className="flex items-center gap-2">
-                  <Squares2X2Icon className="w-4 h-4" />
-                  All
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">{allIncomingIDP.length}</span>
+                <BookOpenIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span>IDP Leveling</span>
               </button>
-              
-              <div className="mt-1 space-y-1">
+
+              <p className={SIDEBAR_HEADING}>IDP sections</p>
+
+              <div className="space-y-0.5">
+                <button
+                  type="button"
+                  data-nav-item
+                  onClick={() => { setActiveModule('IDP'); setActiveIDPSection('ALL'); }}
+                  className={sidebarSubItemClass(activeModule === 'IDP' && activeIDPSection === 'ALL')}
+                >
+                  <span className="flex items-center gap-2">
+                    <Squares2X2Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    All
+                  </span>
+                  <span className={SIDEBAR_COUNT}>{allIncomingIDP.length}</span>
+                </button>
+
                 {/* Action Required */}
                 <button
                   type="button"
                   onClick={() => setShowIdpAction((v) => !v)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition ${showIdpAction ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                  aria-expanded={showIdpAction}
+                  className={sidebarSubItemClass(false)}
                 >
                   <span className="flex items-center gap-2">
-                    {(showIdpAction ? <ChevronDownIcon className="w-4 h-4" /> : <ChevronRightIcon className="w-4 h-4" />)}
-                    <ExclamationTriangleIcon className="w-4 h-4" />
+                    {(showIdpAction ? <ChevronDownIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />)}
+                    <ExclamationTriangleIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     Action Required
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">{idpActionRequiredCount}</span>
+                  <span className={SIDEBAR_COUNT}>{idpActionRequiredCount}</span>
                 </button>
                 {showIdpAction && (
-                  <div className="ml-6 space-y-1">
+                  <div className="ml-4 space-y-0.5 border-l border-blue-800 pl-2">
                     {IDP_STATUS_SECTIONS.filter(s => ['DRAFT', 'RETURNED', 'FOR_COMPLETION', 'PENDING_HR'].includes(s.key)).map(({ key, label, icon }) => {
                       const Icon = icon;
                       const count = allIncomingIDP.filter(i => i.status === key && (selectedDepartment === 'ALL' || !selectedDepartment || i.department_name === selectedDepartment)).length;
@@ -1017,15 +1081,15 @@ function HRDashboard() {
                         <button
                           key={key}
                           type="button"
+                          data-nav-item
                           onClick={() => { setActiveModule('IDP'); setActiveIDPSection(key); }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition
-                            ${activeIDPSection === key ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                          className={sidebarSubItemClass(activeModule === 'IDP' && activeIDPSection === key)}
                         >
                           <span className="flex items-center gap-2">
-                            <Icon className="w-4 h-4" />
+                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {label}
                           </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">{count || 0}</span>
+                          <span className={SIDEBAR_COUNT}>{count || 0}</span>
                         </button>
                       );
                     })}
@@ -1036,17 +1100,18 @@ function HRDashboard() {
                 <button
                   type="button"
                   onClick={() => setShowIdpInReview((v) => !v)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition ${showIdpInReview ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                  aria-expanded={showIdpInReview}
+                  className={sidebarSubItemClass(false)}
                 >
                   <span className="flex items-center gap-2">
-                    {(showIdpInReview ? <ChevronDownIcon className="w-4 h-4" /> : <ChevronRightIcon className="w-4 h-4" />)}
-                    <ClockIcon className="w-4 h-4" />
+                    {(showIdpInReview ? <ChevronDownIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />)}
+                    <ClockIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     In Review
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">{idpInReviewCount}</span>
+                  <span className={SIDEBAR_COUNT}>{idpInReviewCount}</span>
                 </button>
                 {showIdpInReview && (
-                  <div className="ml-6 space-y-1">
+                  <div className="ml-4 space-y-0.5 border-l border-blue-800 pl-2">
                     {IDP_STATUS_SECTIONS.filter(s => ['PENDING_MANAGER', 'PENDING_AM', 'PENDING_EMPLOYEE'].includes(s.key)).map(({ key, label, icon }) => {
                       const Icon = icon;
                       const count = allIncomingIDP.filter(i => i.status === key && (selectedDepartment === 'ALL' || !selectedDepartment || i.department_name === selectedDepartment)).length;
@@ -1054,15 +1119,15 @@ function HRDashboard() {
                         <button
                           key={key}
                           type="button"
+                          data-nav-item
                           onClick={() => { setActiveModule('IDP'); setActiveIDPSection(key); }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition
-                            ${activeIDPSection === key ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                          className={sidebarSubItemClass(activeModule === 'IDP' && activeIDPSection === key)}
                         >
                           <span className="flex items-center gap-2">
-                            <Icon className="w-4 h-4" />
+                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {label}
                           </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">{count || 0}</span>
+                          <span className={SIDEBAR_COUNT}>{count || 0}</span>
                         </button>
                       );
                     })}
@@ -1077,249 +1142,247 @@ function HRDashboard() {
                     <button
                       key={key}
                       type="button"
+                      data-nav-item
                       onClick={() => { setActiveModule('IDP'); setActiveIDPSection(key); }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs transition
-                        ${activeIDPSection === key ? 'bg-blue-700 text-white' : 'text-blue-100 hover:bg-blue-800'}`}
+                      className={sidebarSubItemClass(activeModule === 'IDP' && activeIDPSection === key)}
                     >
                       <span className="flex items-center gap-2">
-                        <Icon className="w-4 h-4" />
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {label}
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-700 text-white">{count || 0}</span>
+                      <span className={SIDEBAR_COUNT}>{count || 0}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
-          </div>
 
-          {/* Department selector in sidebar for quick filtering */}
-          
-        </nav>
-      </aside>
+            {/* Department selector in sidebar for quick filtering */}
+
+          </nav>
+        </div>
+
+        <div className="border-t border-blue-800 p-3">
+          <button type="button" onClick={handleLogout} className={LOGOUT_BUTTON_BLUE}>
+            <ArrowRightOnRectangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Sign out</span>
+          </button>
+        </div>
+      </SidebarShell>
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 overflow-y-auto p-8">
-        <header className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">HR Dashboard</h1>
-            <p className="text-gray-600">{user.name} · {user.employee_id}</p>
+      <main className="min-w-0 flex-1 overflow-y-auto bg-white">
+        {/* Top navbar */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <MenuButton onClick={() => setNavOpen(true)} />
+            <h1 className="truncate text-lg font-bold leading-tight text-gray-800 sm:text-xl">
+              HR Dashboard
+            </h1>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <PanelShortcuts
+              unreadCount={unreadCount}
+              onNotifications={() => setShowFullNotifications(true)}
+              onRecentActions={() => setShowFullRecentActions(true)}
+            />
+            <RoleSwitcher />
+            <span className="hidden h-8 w-px bg-gray-200 sm:block" aria-hidden="true" />
             <button
-              onClick={() => setShowDateSearch(!showDateSearch)}
-              className={`flex items-center gap-2 px-4 py-2 rounded text-sm transition ${
-                dateSearch.enabled 
-                  ? 'bg-green-600 text-white hover:bg-green-700' 
-                  : 'bg-gray-600 text-white hover:bg-gray-700'
-              }`}
+              type="button"
+              onClick={() => setProfileModalOpen(true)}
+              title="View profile"
+              aria-label={`View profile: ${user.name}, ID ${user.employee_id}`}
+              className="flex items-center gap-3 rounded-md py-1 pl-1 pr-1 text-left transition-colors duration-150 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:pl-2"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              {dateSearch.enabled ? 'Date Filter Active' : 'Search by Date'}
+              <span className="hidden min-w-0 text-right sm:block">
+                <span className="block max-w-[14rem] truncate text-sm font-medium leading-5 text-gray-800">{user.name}</span>
+                <span className="block text-xs leading-4 text-gray-500">ID: {user.employee_id}</span>
+              </span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-900 text-xs font-semibold text-white">
+                {user && user.name ? (
+                  user.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()
+                ) : (
+                  <UserIcon className="h-5 w-5" aria-hidden="true" />
+                )}
+              </span>
             </button>
-              <button
-                onClick={() => navigate('/hr/employees')}
-                className="flex items-center gap-2 px-4 py-2 rounded bg-blue-600 text-white text-sm hover:bg-blue-700 transition"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a4 4 0 00-4-4h-1" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20H4v-2a4 4 0 014-4h1" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11a4 4 0 100-8 4 4 0 000 8z" />
-                </svg>
-                Employee Management
-              </button>
-            
-            <button
-              onClick={openExportModal}
-              className="flex items-center gap-2 px-4 py-2 rounded bg-blue-600 text-white
-                         text-sm hover:bg-blue-700 transition"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Export CSV
-            </button>
-            
-            <div className="flex items-center gap-3">
-              <RoleSwitcher />
-              <button
-                onClick={() => setProfileModalOpen(true)}
-                className="flex items-center gap-3 p-1 rounded hover:bg-gray-50 focus:outline-none"
-                title="View profile"
-              >
-                <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center text-blue-700">
-                  <UserIcon className="w-4 h-4" />
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-gray-800">{user.name}</p>
-                  <p className="text-xs text-gray-500">{user.role}</p>
-                </div>
-              </button>
-
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-2 px-3 py-2 rounded bg-red-600 text-white text-sm hover:bg-red-700 transition"
-              >
-                <ArrowRightOnRectangleIcon className="w-4 h-4" />
-                <span>Sign out</span>
-              </button>
-            </div>
           </div>
         </header>
 
-        {/* Date Search Panel */}
-        {showDateSearch && (
-          <div className="mb-6 bg-white rounded-lg shadow border border-gray-200 p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                Search Records by Date Range
-              </h3>
-              <button
-                onClick={() => setShowDateSearch(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Start Date
-                </label>
-                <input
-                  type="date"
-                  value={dateSearch.startDate}
-                  onChange={(e) => setDateSearch(prev => ({ ...prev, startDate: e.target.value }))}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  End Date
-                </label>
-                <input
-                  type="date"
-                  value={dateSearch.endDate}
-                  onChange={(e) => setDateSearch(prev => ({ ...prev, endDate: e.target.value }))}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm"
-                />
-              </div>
-              
-              <div className="flex gap-2">
+        <div className="@container px-4 py-6 sm:px-6 lg:px-8">
+          {/* Page actions */}
+          <div className="mb-6 flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setShowDateSearch(!showDateSearch)}
+              aria-expanded={showDateSearch}
+              className={dateSearch.enabled ? `${BTN_SECONDARY} border-blue-600/40 bg-blue-50 text-blue-600 hover:bg-blue-50` : BTN_SECONDARY}
+            >
+              <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
+              {dateSearch.enabled ? 'Date filter active' : 'Search by date'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/hr/employees')}
+              className={BTN_SECONDARY}
+            >
+              <UsersIcon className="h-4 w-4" aria-hidden="true" />
+              Employee management
+            </button>
+            <button
+              type="button"
+              onClick={openExportModal}
+              className={BTN_PRIMARY}
+            >
+              <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
+              Export CSV
+            </button>
+          </div>
+
+          {/* Date Search Panel */}
+          {showDateSearch && (
+            <div className={`${CARD} mb-6 p-5`}>
+              <div className="mb-4 flex items-center justify-between gap-4">
+                <h3 className="flex items-center gap-2 text-base font-semibold text-gray-800">
+                  <CalendarDaysIcon className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  Search records by date range
+                </h3>
                 <button
-                  onClick={applyDateSearch}
-                  disabled={!dateSearch.startDate && !dateSearch.endDate}
-                  className="flex-1 inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                  type="button"
+                  onClick={() => setShowDateSearch(false)}
+                  aria-label="Close date search"
+                  className="-mr-1.5 flex h-8 w-8 items-center justify-center rounded-md text-gray-400 transition-colors duration-150 hover:bg-gray-100 hover:text-gray-800"
                 >
-                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                  Apply
+                  <XMarkIcon className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
-              
-              <div>
-                {dateSearch.enabled && (
+
+              <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label htmlFor="hr-date-start" className={LABEL}>Start date</label>
+                  <input
+                    id="hr-date-start"
+                    type="date"
+                    value={dateSearch.startDate}
+                    onChange={(e) => setDateSearch(prev => ({ ...prev, startDate: e.target.value }))}
+                    className={INPUT}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="hr-date-end" className={LABEL}>End date</label>
+                  <input
+                    id="hr-date-end"
+                    type="date"
+                    value={dateSearch.endDate}
+                    onChange={(e) => setDateSearch(prev => ({ ...prev, endDate: e.target.value }))}
+                    className={INPUT}
+                  />
+                </div>
+
+                <div className="flex gap-2">
                   <button
-                    onClick={clearDateSearch}
-                    className="w-full inline-flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                    type="button"
+                    onClick={applyDateSearch}
+                    disabled={!dateSearch.startDate && !dateSearch.endDate}
+                    className={`${BTN_PRIMARY} flex-1`}
                   >
-                    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                    Clear Filter
+                    Apply
                   </button>
-                )}
+                </div>
+
+                <div>
+                  {dateSearch.enabled && (
+                    <button
+                      type="button"
+                      onClick={clearDateSearch}
+                      className={`${BTN_SECONDARY} w-full`}
+                    >
+                      Clear filter
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-            
-            {dateSearch.enabled && (
-              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-md">
-                <div className="flex items-center">
-                  <svg className="w-5 h-5 text-blue-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <div className="text-sm text-blue-800">
-                    <strong>Active Date Filter:</strong>
+
+              {dateSearch.enabled && (
+                <div className="mt-4 flex items-start gap-2 rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+                  <InformationCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+                  <p>
+                    <span className="font-medium text-gray-800">Active date filter:</span>
                     {dateSearch.startDate && ` From ${new Date(dateSearch.startDate).toLocaleDateString()}`}
                     {dateSearch.endDate && ` To ${new Date(dateSearch.endDate).toLocaleDateString()}`}
                     {!dateSearch.startDate && !dateSearch.endDate && ' No date range specified'}
-                  </div>
+                  </p>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Removed error and loading UI as those states are not used */}
-
-        
-
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-          {activeModule === 'CL' ? (
-            <>
-              <SummaryCard
-                label="CL - Pending HR"
-                value={summary.clPending}
-                gradientClass="from-yellow-400 to-orange-500"
-              />
-              <SummaryCard
-                label="CL - Returns"
-                value={summary.clReturned}
-                gradientClass="from-red-400 to-red-600"
-              />
-              <SummaryCard
-                label="CL – Approved"
-                value={summary.clApproved}
-                gradientClass="from-emerald-400 to-emerald-700"
-              />
-            </>
-          ) : (
-            // IDP Summary
-            (() => {
-              const pendingHR = filteredIncomingIDPs.filter(i => i.status === 'PENDING_HR').length;
-              const returns = filteredIncomingIDPs.filter(i => i.status === 'DRAFT' || i.status === 'RETURNED').length;
-              const approved = filteredIncomingIDPs.filter(i => i.status === 'CYCLE_COMPLETED').length;
-              return (
-                <>
-                  <SummaryCard label="IDP - Pending HR" value={pendingHR} gradientClass="from-yellow-400 to-orange-500" />
-                  <SummaryCard label="IDP - Returns" value={returns} gradientClass="from-red-400 to-red-600" />
-                  <SummaryCard label="IDP – Cycle Completed" value={approved} gradientClass="from-emerald-400 to-emerald-700" />
-                </>
-              );
-            })()
+              )}
+            </div>
           )}
-        </section>
 
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xl font-semibold">
-              {activeLabel}
-              {selectedDepartment && selectedDepartment !== 'ALL' && <span className="text-gray-500 text-lg ml-2">- {selectedDepartment}</span>}
-            </h2>
-            
-            {dateSearch.enabled && (
-              <div className="text-sm text-gray-600 bg-yellow-50 px-3 py-1 rounded-md border border-yellow-200">
-                <span className="font-medium">Date Filtered:</span>
-                <span className="ml-1">
-                  {activeModule === 'CL' 
-                    ? `${filteredIncomingCLs.length} CL records` 
-                    : `${filteredIncomingIDPs.length} IDP records`
-                  }
-                </span>
-              </div>
+          {/* Removed error and loading UI as those states are not used */}
+
+          <section className="mb-8 grid grid-cols-1 gap-4 @xl:grid-cols-3">
+            {activeModule === 'CL' ? (
+              <>
+                <StatCard
+                  label="CL – Pending HR"
+                  value={summary.clPending}
+                  icon={ClockIcon}
+                  gradientClass="from-yellow-400 to-orange-500"
+                />
+                <StatCard
+                  label="CL – Returns"
+                  value={summary.clReturned}
+                  icon={ArrowUturnLeftIcon}
+                  gradientClass="from-red-400 to-red-600"
+                />
+                <StatCard
+                  label="CL – Approved"
+                  value={summary.clApproved}
+                  icon={CheckCircleIcon}
+                  gradientClass="from-emerald-400 to-emerald-700"
+                />
+              </>
+            ) : (
+              // IDP Summary
+              (() => {
+                const pendingHR = filteredIncomingIDPs.filter(i => i.status === 'PENDING_HR').length;
+                const returns = filteredIncomingIDPs.filter(i => i.status === 'DRAFT' || i.status === 'RETURNED').length;
+                const approved = filteredIncomingIDPs.filter(i => i.status === 'CYCLE_COMPLETED').length;
+                return (
+                  <>
+                    <StatCard label="IDP – Pending HR" value={pendingHR} icon={ClockIcon} gradientClass="from-yellow-400 to-orange-500" />
+                    <StatCard label="IDP – Returns" value={returns} icon={ArrowUturnLeftIcon} gradientClass="from-red-400 to-red-600" />
+                    <StatCard label="IDP – Cycle Completed" value={approved} icon={CheckCircleIcon} gradientClass="from-emerald-400 to-emerald-700" />
+                  </>
+                );
+              })()
             )}
-          </div>
+          </section>
+
+          <section>
+            <SectionHeader
+              title={
+                <>
+                  {activeLabel}
+                  {selectedDepartment && selectedDepartment !== 'ALL' && <span className="ml-2 font-normal text-gray-500">– {selectedDepartment}</span>}
+                </>
+              }
+              aside={
+                dateSearch.enabled && (
+                  <span className={BADGE}>
+                    <span className="font-semibold">Date filtered:</span>
+                    <span className="ml-1">
+                      {activeModule === 'CL'
+                        ? `${filteredIncomingCLs.length} CL records`
+                        : `${filteredIncomingIDPs.length} IDP records`
+                      }
+                    </span>
+                  </span>
+                )
+              }
+            />
 
             {activeModule === 'CL' ? (
             activeSection === 'ALL' ? (
@@ -1329,12 +1392,15 @@ function HRDashboard() {
                   const items = getPaginatedCLByStatus(key);
                   const totalItems = filteredIncomingCLs.filter(cl => cl.status === key).length;
                   return (
-                    <div key={key} className="mb-6">
-                      <h3 className="text-lg font-semibold text-gray-700 mb-2">
-                        {label} ({totalItems} total)
-                      </h3>
+                    <div key={key} className="mb-8">
+                      <SectionHeader
+                        as="h3"
+                        className="mb-3"
+                        title={label}
+                        aside={<span className={BADGE}>{totalItems} total</span>}
+                      />
                       {items.length === 0 ? (
-                        <p className="text-gray-400 text-sm italic">No employees in this status.</p>
+                        <EmptyState title="No employees in this status." />
                       ) : (
                         <CLTable data={items} onCLClick={handleCLClick} />
                       )}
@@ -1343,9 +1409,9 @@ function HRDashboard() {
                 })}
                 {/* CL Pagination Controls for ALL view */}
                 {filteredIncomingCLs.length > clPagination.itemsPerPage && (
-                  <div className="flex items-center justify-between mt-6 p-4 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-4">
-                      <span className="text-sm text-gray-600">
+                  <div className={PAGINATION_BAR}>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span className="text-sm tabular-nums text-gray-500">
                         Showing {((clPagination.currentPage - 1) * clPagination.itemsPerPage) + 1} to{' '}
                         {Math.min(clPagination.currentPage * clPagination.itemsPerPage, filteredIncomingCLs.length)} of{' '}
                         {filteredIncomingCLs.length} entries
@@ -1353,7 +1419,8 @@ function HRDashboard() {
                       <select
                         value={clPagination.itemsPerPage}
                         onChange={(e) => setClPagination(prev => ({ ...prev, itemsPerPage: Number(e.target.value), currentPage: 1 }))}
-                        className="px-2 py-1 text-sm border border-gray-300 rounded"
+                        aria-label="Rows per page"
+                        className={PAGE_SIZE_SELECT}
                       >
                         <option value={5}>5 per page</option>
                         <option value={10}>10 per page</option>
@@ -1363,19 +1430,21 @@ function HRDashboard() {
                     </div>
                     <div className="flex items-center gap-2">
                       <button
+                        type="button"
                         onClick={() => setClPagination(prev => ({ ...prev, currentPage: Math.max(1, prev.currentPage - 1) }))}
                         disabled={clPagination.currentPage === 1}
-                        className="px-3 py-1 text-sm bg-white border border-gray-300 rounded disabled:opacity-50"
+                        className={BTN_ROW}
                       >
                         Previous
                       </button>
-                      <span className="text-sm text-gray-600">
+                      <span className="text-sm tabular-nums text-gray-500">
                         {clPagination.currentPage} of {totalCLPages}
                       </span>
                       <button
+                        type="button"
                         onClick={() => setClPagination(prev => ({ ...prev, currentPage: Math.min(totalCLPages, prev.currentPage + 1) }))}
                         disabled={clPagination.currentPage === totalCLPages}
-                        className="px-3 py-1 text-sm bg-white border border-gray-300 rounded disabled:opacity-50"
+                        className={BTN_ROW}
                       >
                         Next
                       </button>
@@ -1389,16 +1458,16 @@ function HRDashboard() {
                 const items = getPaginatedCLByStatus(activeSection);
                 const totalItems = filteredIncomingCLs.filter(cl => cl.status === activeSection).length;
                 if (totalItems === 0) {
-                  return <p className="text-gray-400 text-sm italic">No employees in this status.</p>;
+                  return <EmptyState title="No employees in this status." />;
                 }
                 return (
                   <>
                     <CLTable data={items} onCLClick={handleCLClick} />
                     {/* CL Pagination Controls for single section view */}
                     {totalItems > clPagination.itemsPerPage && (
-                      <div className="flex items-center justify-between mt-6 p-4 bg-gray-50 rounded-lg">
-                        <div className="flex items-center gap-4">
-                          <span className="text-sm text-gray-600">
+                      <div className={PAGINATION_BAR}>
+                        <div className="flex flex-wrap items-center gap-4">
+                          <span className="text-sm tabular-nums text-gray-500">
                             Showing {((clPagination.currentPage - 1) * clPagination.itemsPerPage) + 1} to{' '}
                             {Math.min(clPagination.currentPage * clPagination.itemsPerPage, totalItems)} of{' '}
                             {totalItems} entries
@@ -1406,7 +1475,8 @@ function HRDashboard() {
                           <select
                             value={clPagination.itemsPerPage}
                             onChange={(e) => setClPagination(prev => ({ ...prev, itemsPerPage: Number(e.target.value), currentPage: 1 }))}
-                            className="px-2 py-1 text-sm border border-gray-300 rounded"
+                            aria-label="Rows per page"
+                        className={PAGE_SIZE_SELECT}
                           >
                             <option value={5}>5 per page</option>
                             <option value={10}>10 per page</option>
@@ -1416,19 +1486,21 @@ function HRDashboard() {
                         </div>
                         <div className="flex items-center gap-2">
                           <button
+                            type="button"
                             onClick={() => setClPagination(prev => ({ ...prev, currentPage: Math.max(1, prev.currentPage - 1) }))}
                             disabled={clPagination.currentPage === 1}
-                            className="px-3 py-1 text-sm bg-white border border-gray-300 rounded disabled:opacity-50"
+                            className={BTN_ROW}
                           >
                             Previous
                           </button>
-                          <span className="text-sm text-gray-600">
+                          <span className="text-sm tabular-nums text-gray-500">
                             {clPagination.currentPage} of {Math.ceil(totalItems / clPagination.itemsPerPage)}
                           </span>
                           <button
+                            type="button"
                             onClick={() => setClPagination(prev => ({ ...prev, currentPage: Math.min(Math.ceil(totalItems / clPagination.itemsPerPage), prev.currentPage + 1) }))}
                             disabled={clPagination.currentPage === Math.ceil(totalItems / clPagination.itemsPerPage)}
-                            className="px-3 py-1 text-sm bg-white border border-gray-300 rounded disabled:opacity-50"
+                            className={BTN_ROW}
                           >
                             Next
                           </button>
@@ -1442,21 +1514,24 @@ function HRDashboard() {
             ) : (
             // IDP Module
             idpLoading ? (
-              <p className="text-gray-500">Loading IDPs...</p>
+              <div className={CARD}><LoadingState label="Loading IDPs…" /></div>
             ) : idpError ? (
-              <p className="text-red-500">{idpError}</p>
+              <div className={ALERT_ERROR} role="alert">{idpError}</div>
             ) : activeIDPSection === 'ALL' ? (
               <>
                 {IDP_STATUS_SECTIONS.map(({ key, label }) => {
                   const items = getPaginatedIDPByStatus(key);
                   const totalItems = filteredIncomingIDPs.filter(idp => idp.status === key).length;
                   return (
-                    <div key={key} className="mb-6">
-                      <h3 className="text-lg font-semibold text-gray-700 mb-2">
-                        {label} ({totalItems} total)
-                      </h3>
+                    <div key={key} className="mb-8">
+                      <SectionHeader
+                        as="h3"
+                        className="mb-3"
+                        title={label}
+                        aside={<span className={BADGE}>{totalItems} total</span>}
+                      />
                       {items.length === 0 ? (
-                        <p className="text-gray-400 text-sm italic">No employees in this status.</p>
+                        <EmptyState title="No employees in this status." />
                       ) : (
                         <IDPTable 
                           data={items} 
@@ -1468,9 +1543,9 @@ function HRDashboard() {
                 })}
                 {/* IDP Pagination Controls for ALL view */}
                 {filteredIncomingIDPs.length > idpPagination.itemsPerPage && (
-                  <div className="flex items-center justify-between mt-6 p-4 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-4">
-                      <span className="text-sm text-gray-600">
+                  <div className={PAGINATION_BAR}>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span className="text-sm tabular-nums text-gray-500">
                         Showing {((idpPagination.currentPage - 1) * idpPagination.itemsPerPage) + 1} to{' '}
                         {Math.min(idpPagination.currentPage * idpPagination.itemsPerPage, filteredIncomingIDPs.length)} of{' '}
                         {filteredIncomingIDPs.length} entries
@@ -1478,7 +1553,8 @@ function HRDashboard() {
                       <select
                         value={idpPagination.itemsPerPage}
                         onChange={(e) => setIdpPagination(prev => ({ ...prev, itemsPerPage: Number(e.target.value), currentPage: 1 }))}
-                        className="px-2 py-1 text-sm border border-gray-300 rounded"
+                        aria-label="Rows per page"
+                        className={PAGE_SIZE_SELECT}
                       >
                         <option value={5}>5 per page</option>
                         <option value={10}>10 per page</option>
@@ -1488,19 +1564,21 @@ function HRDashboard() {
                     </div>
                     <div className="flex items-center gap-2">
                       <button
+                        type="button"
                         onClick={() => setIdpPagination(prev => ({ ...prev, currentPage: Math.max(1, prev.currentPage - 1) }))}
                         disabled={idpPagination.currentPage === 1}
-                        className="px-3 py-1 text-sm bg-white border border-gray-300 rounded disabled:opacity-50"
+                        className={BTN_ROW}
                       >
                         Previous
                       </button>
-                      <span className="text-sm text-gray-600">
+                      <span className="text-sm tabular-nums text-gray-500">
                         {idpPagination.currentPage} of {totalIDPPages}
                       </span>
                       <button
+                        type="button"
                         onClick={() => setIdpPagination(prev => ({ ...prev, currentPage: Math.min(totalIDPPages, prev.currentPage + 1) }))}
                         disabled={idpPagination.currentPage === totalIDPPages}
-                        className="px-3 py-1 text-sm bg-white border border-gray-300 rounded disabled:opacity-50"
+                        className={BTN_ROW}
                       >
                         Next
                       </button>
@@ -1513,7 +1591,7 @@ function HRDashboard() {
                 const items = getPaginatedIDPByStatus(activeIDPSection);
                 const totalItems = filteredIncomingIDPs.filter(idp => idp.status === activeIDPSection).length;
                 if (totalItems === 0) {
-                  return <p className="text-gray-400 text-sm italic">No employees in this status.</p>;
+                  return <EmptyState title="No employees in this status." />;
                 }
                 return (
                   <>
@@ -1523,9 +1601,9 @@ function HRDashboard() {
                     />
                     {/* IDP Pagination Controls for single section view */}
                     {totalItems > idpPagination.itemsPerPage && (
-                      <div className="flex items-center justify-between mt-6 p-4 bg-gray-50 rounded-lg">
-                        <div className="flex items-center gap-4">
-                          <span className="text-sm text-gray-600">
+                      <div className={PAGINATION_BAR}>
+                        <div className="flex flex-wrap items-center gap-4">
+                          <span className="text-sm tabular-nums text-gray-500">
                             Showing {((idpPagination.currentPage - 1) * idpPagination.itemsPerPage) + 1} to{' '}
                             {Math.min(idpPagination.currentPage * idpPagination.itemsPerPage, totalItems)} of{' '}
                             {totalItems} entries
@@ -1533,7 +1611,8 @@ function HRDashboard() {
                           <select
                             value={idpPagination.itemsPerPage}
                             onChange={(e) => setIdpPagination(prev => ({ ...prev, itemsPerPage: Number(e.target.value), currentPage: 1 }))}
-                            className="px-2 py-1 text-sm border border-gray-300 rounded"
+                            aria-label="Rows per page"
+                        className={PAGE_SIZE_SELECT}
                           >
                             <option value={5}>5 per page</option>
                             <option value={10}>10 per page</option>
@@ -1543,19 +1622,21 @@ function HRDashboard() {
                         </div>
                         <div className="flex items-center gap-2">
                           <button
+                            type="button"
                             onClick={() => setIdpPagination(prev => ({ ...prev, currentPage: Math.max(1, prev.currentPage - 1) }))}
                             disabled={idpPagination.currentPage === 1}
-                            className="px-3 py-1 text-sm bg-white border border-gray-300 rounded disabled:opacity-50"
+                            className={BTN_ROW}
                           >
                             Previous
                           </button>
-                          <span className="text-sm text-gray-600">
+                          <span className="text-sm tabular-nums text-gray-500">
                             {idpPagination.currentPage} of {Math.ceil(totalItems / idpPagination.itemsPerPage)}
                           </span>
                           <button
+                            type="button"
                             onClick={() => setIdpPagination(prev => ({ ...prev, currentPage: Math.min(Math.ceil(totalItems / idpPagination.itemsPerPage), prev.currentPage + 1) }))}
                             disabled={idpPagination.currentPage === Math.ceil(totalItems / idpPagination.itemsPerPage)}
-                            className="px-3 py-1 text-sm bg-white border border-gray-300 rounded disabled:opacity-50"
+                            className={BTN_ROW}
                           >
                             Next
                           </button>
@@ -1567,58 +1648,35 @@ function HRDashboard() {
               })()
             )
           )}
-        </section>
+          </section>
+        </div>
       </main>
 
       {/* RIGHT SIDEBAR */}
-      <aside className="w-56 bg-white border-l border-gray-200 flex flex-col">
-        <div className="flex flex-col min-h-0" style={{ height: '50%' }}>
-          <div className="p-4 border-b border-gray-200">
-            <button
-              onClick={() => setShowFullNotifications(true)}
-              className="w-full flex items-center justify-between hover:bg-gray-50 transition text-left rounded px-2 py-1 -mx-2 mb-3"
-            >
-              <div className="flex items-center gap-2">
-                <BellIcon className="w-5 h-5 text-orange-500" />
-                <span className="text-sm font-semibold text-gray-700">Notifications</span>
-                <ArrowsPointingOutIcon className="w-4 h-4 text-gray-400" />
-              </div>
-
-              {unreadCount > 0 && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-red-500 text-white">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-            {unreadCount > 0 && (
-              <button
-                onClick={handleMarkAllAsRead}
-                className="mt-2 w-full text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-2 py-1 rounded transition text-center mb-3"
-              >
-                Mark All as Read
-              </button>
-            )}
+      <aside className={RIGHT_PANEL}>
+        <div className="flex min-h-0 flex-col" style={{ height: '50%' }}>
+          <div className="border-b border-gray-200 px-4 pb-3 pt-4">
+            <PanelHeader
+              icon={BellIcon}
+              title="Notifications"
+              count={unreadCount}
+              highlight
+              onExpand={() => setShowFullNotifications(true)}
+            />
             {/* Filters: ALL / CL / IDP */}
-            <div className="flex gap-2 flex-wrap">
-              {['ALL', 'CL', 'IDP'].map(filter => (
-                <button
-                  key={filter}
-                  onClick={() => setNotificationFilter(filter)}
-                  className={`px-3 py-1 text-xs rounded-full font-semibold transition ${
-                    notificationFilter === filter
-                      ? 'bg-gray-700 text-white'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  {filter}
+            <div className="flex items-center justify-between gap-2">
+              <FilterTabs value={notificationFilter} onChange={setNotificationFilter} />
+              {unreadCount > 0 && (
+                <button type="button" onClick={handleMarkAllAsRead} className={BTN_LINK}>
+                  Mark all read
                 </button>
-              ))}
+              )}
             </div>
           </div>
 
-          <div className="flex-1 p-4 overflow-y-auto space-y-2 no-scrollbar">
+          <div className="no-scrollbar flex-1 space-y-0.5 overflow-y-auto p-2">
             {filteredNotifications.length === 0 ? (
-              <p className="text-xs text-gray-400 italic">No notifications.</p>
+              <p className="px-2 py-6 text-center text-sm text-gray-500">No notifications.</p>
             ) : (
               filteredNotifications.map((n, idx) => {
                 const isUnread = String(n.status || '').toLowerCase() === 'unread';
@@ -1627,24 +1685,20 @@ function HRDashboard() {
                     key={`${n.id}-${idx}`}
                     type="button"
                     onClick={() => handleNotificationClick(n)}
-                    className={`w-full text-left px-3 py-2 rounded text-sm transition ${
-                      isUnread ? 'bg-orange-50 hover:bg-orange-100' : 'bg-gray-50 hover:bg-gray-100'
-                    }`}
+                    className={notificationItemClass(isUnread)}
                   >
                     <div className="flex items-start gap-2">
-                      <p className="flex-1 font-medium text-gray-800 whitespace-pre-wrap">
+                      <span
+                        className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${isUnread ? 'bg-blue-600' : 'bg-transparent'}`}
+                        aria-label={isUnread ? 'Unread' : undefined}
+                      />
+                      <p className={`flex-1 whitespace-pre-wrap ${isUnread ? 'font-medium' : ''}`}>
                         {n.message || n.title || 'Notification'}
                       </p>
-                      {n.module && (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
-                          n.module === 'CL' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
-                        }`}>
-                          {n.module}
-                        </span>
-                      )}
+                      <ModuleTag module={n.module} />
                     </div>
                     {n.created_at && (
-                      <p className="text-[11px] text-gray-400">
+                      <p className="mt-1 pl-3.5 text-[11px] text-gray-500">
                         {new Date(n.created_at).toLocaleString()}
                       </p>
                     )}
@@ -1657,111 +1711,86 @@ function HRDashboard() {
 
         <div className="border-t border-gray-200" />
 
-        <div className="flex flex-col min-h-0" style={{ height: '50%' }}>
-          <div className="p-4 border-b border-gray-200">
-            <button
-              onClick={() => setShowFullRecentActions(true)}
-              className="w-full flex items-center justify-between hover:bg-gray-50 transition text-left rounded px-2 py-1 -mx-2 mb-3"
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-gray-700">Recent Actions</span>
-                <ArrowsPointingOutIcon className="w-4 h-4 text-gray-400" />
-              </div>
-              {filteredRecentActions.length > 0 && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500 text-white">
-                  {filteredRecentActions.length}
-                </span>
-              )}
-            </button>
+        <div className="flex min-h-0 flex-col" style={{ height: '50%' }}>
+          <div className="border-b border-gray-200 px-4 pb-3 pt-4">
+            <PanelHeader
+              icon={ClockIcon}
+              title="Recent Actions"
+              count={filteredRecentActions.length}
+              onExpand={() => setShowFullRecentActions(true)}
+            />
             {/* Filters: ALL / CL / IDP */}
-            <div className="flex gap-2 flex-wrap">
-              {['ALL', 'CL', 'IDP'].map(filter => (
-                <button
-                  key={filter}
-                  onClick={() => {
-                    setRecentActionFilter(filter);
-                    setRecentActionsPagination(prev => ({ ...prev, currentPage: 1 }));
-                  }}
-                  className={`px-3 py-1 text-xs rounded-full font-semibold transition ${
-                    recentActionFilter === filter
-                      ? 'bg-gray-700 text-white'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  {filter}
-                </button>
-              ))}
-            </div>
+            <FilterTabs
+              value={recentActionFilter}
+              onChange={(filter) => {
+                setRecentActionFilter(filter);
+                setRecentActionsPagination(prev => ({ ...prev, currentPage: 1 }));
+              }}
+            />
           </div>
 
-          <div className="flex-1 p-2 overflow-y-auto no-scrollbar">
+          <div className="no-scrollbar flex-1 overflow-y-auto p-3">
             {filteredRecentActions.length === 0 ? (
-              <p className="text-xs text-gray-400 italic px-2">No recent actions.</p>
+              <p className="px-1 py-6 text-center text-sm text-gray-500">No recent actions.</p>
             ) : (
               <>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead className="bg-gray-50 sticky top-0">
-                      <tr>
-                        <th className="px-2 py-1 text-left font-semibold text-gray-600">Action</th>
-                        <th className="px-2 py-1 text-left font-semibold text-gray-600">Date</th>
+                <table className="w-full table-fixed text-xs">
+                  <thead className="sticky top-0 bg-white">
+                    <tr className="border-b border-gray-200">
+                      <th className="px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">Action</th>
+                      <th className="w-20 px-2 py-1.5 text-right text-[11px] font-semibold uppercase tracking-wide text-gray-500">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedRecentActions.map((a, idx) => (
+                      <tr
+                        key={`${a.id}-${idx}`}
+                        className="border-t border-gray-100 first:border-t-0"
+                      >
+                        <td className="px-2 py-2">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate font-medium text-gray-800">{a.title || 'Action'}</p>
+                            <ModuleTag module={a.module} />
+                          </div>
+                          {a.description && (
+                            <p className="truncate text-[11px] text-gray-500">{a.description}</p>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-2 text-right align-top text-gray-500">
+                          {a.created_at ? new Date(a.created_at).toLocaleDateString() : '-'}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {paginatedRecentActions.map((a, idx) => (
-                        <tr
-                          key={`${a.id}-${idx}`}
-                          className="border-t border-gray-100"
-                        >
-                          <td className="px-2 py-2">
-                            <div className="flex items-center gap-1">
-                              <p className="font-medium text-gray-800 truncate">{a.title || 'Action'}</p>
-                              {a.module && (
-                                <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold whitespace-nowrap ${
-                                  a.module === 'CL' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
-                                }`}>
-                                  {a.module}
-                                </span>
-                              )}
-                            </div>
-                            {a.description && (
-                              <p className="text-gray-600 truncate text-[11px]">{a.description}</p>
-                            )}
-                          </td>
-                          <td className="px-2 py-2 text-gray-500 whitespace-nowrap">
-                            {a.created_at ? new Date(a.created_at).toLocaleDateString() : '-'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                
+                    ))}
+                  </tbody>
+                </table>
+
                 {/* Pagination Controls */}
                 {totalRecentActionPages > 1 && (
-                  <div className="flex items-center justify-between px-2 py-2 mt-2 border-t border-gray-100">
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-gray-200 px-1 pt-3">
                     <button
+                      type="button"
                       onClick={() => setRecentActionsPagination(prev => ({
                         ...prev,
                         currentPage: Math.max(1, prev.currentPage - 1)
                       }))}
                       disabled={recentActionsPagination.currentPage === 1}
-                      className="px-2 py-1 text-[10px] rounded border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className={BTN_ROW}
                     >
                       Previous
                     </button>
-                    
-                    <span className="text-[10px] text-gray-500">
+
+                    <span className="text-[11px] tabular-nums text-gray-500">
                       {recentActionsPagination.currentPage} of {totalRecentActionPages}
                     </span>
-                    
+
                     <button
+                      type="button"
                       onClick={() => setRecentActionsPagination(prev => ({
                         ...prev,
                         currentPage: Math.min(totalRecentActionPages, prev.currentPage + 1)
                       }))}
                       disabled={recentActionsPagination.currentPage === totalRecentActionPages}
-                      className="px-2 py-1 text-[10px] rounded border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className={BTN_ROW}
                     >
                       Next
                     </button>
@@ -1815,343 +1844,301 @@ function HRDashboard() {
       />
 
       {/* Export Modal */}
-      {exportModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-200 bg-opacity-50 backdrop-blur-sm">
-          <div
-            className="absolute inset-0"
-            onClick={closeExportModal}
-          />
+      <Dialog
+        open={exportModal.open}
+        title="Export data"
+        onDismiss={closeExportModal}
+        size="md"
+        bodyClassName="space-y-5 px-5 py-5"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={closeExportModal}
+              className={BTN_SECONDARY}
+              disabled={exportModal.loading}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className={BTN_PRIMARY}
+              disabled={exportModal.loading || !exportModal.startDate || !exportModal.endDate}
+              title={!exportModal.startDate || !exportModal.endDate ? 'Please select both start and end dates' : ''}
+            >
+              {exportModal.loading ? (
+                <>
+                  <Spinner />
+                  Exporting…
+                </>
+              ) : (
+                <>
+                  <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
+                  Export CSV
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        <div>
+          <label htmlFor="hr-export-module" className={LABEL}>Module</label>
+          <select
+            id="hr-export-module"
+            value={exportModal.module}
+            onChange={(e) => setExportModal(prev => ({ ...prev, module: e.target.value, selectedStatus: 'ALL' }))}
+            className={SELECT}
+          >
+            <option value="CL">Competency Leveling (CL)</option>
+            <option value="IDP">Individual Development Plan (IDP)</option>
+          </select>
+        </div>
 
-          <div className="relative z-50 bg-white rounded-lg shadow-xl border border-gray-300 max-w-lg w-full">
-            {/* Header */}
-            <div className="flex items-center justify-between p-6 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-800">Export Data</h3>
-              <button
-                onClick={closeExportModal}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
+        <div>
+          <label htmlFor="hr-export-department" className={LABEL}>
+            Department
+            <span className="ml-2 font-normal text-gray-500">(You can change this for export)</span>
+          </label>
+          <select
+            id="hr-export-department"
+            value={exportModal.department}
+            onChange={(e) => setExportModal(prev => ({ ...prev, department: e.target.value }))}
+            className={SELECT}
+          >
+            <option value="ALL">All Departments</option>
+            {departments && departments.length > 0 ? (
+              departments.map(dept => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))
+            ) : (
+              allDepartments && allDepartments.length > 0 && allDepartments.map(dept => (
+                <option key={dept.id || dept.name} value={dept.name}>
+                  {dept.name}
+                </option>
+              ))
+            )}
+          </select>
+        </div>
 
-            {/* Body */}
-            <div className="p-6 space-y-5">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Module</label>
-                <select
-                  value={exportModal.module}
-                  onChange={(e) => setExportModal(prev => ({ ...prev, module: e.target.value, selectedStatus: 'ALL' }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white"
-                >
-                  <option value="CL">Competency Leveling (CL)</option>
-                  <option value="IDP">Individual Development Plan (IDP)</option>
-                </select>
-              </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="hr-export-start" className={LABEL}>Start date</label>
+            <input
+              id="hr-export-start"
+              type="date"
+              value={exportModal.startDate}
+              onChange={(e) => setExportModal(prev => ({ ...prev, startDate: e.target.value }))}
+              className={INPUT}
+              max={exportModal.endDate || new Date().toISOString().split('T')[0]}
+            />
+          </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Department
-                  <span className="text-xs text-gray-500 ml-2">(You can change this for export)</span>
-                </label>
-                <select
-                  value={exportModal.department}
-                  onChange={(e) => setExportModal(prev => ({ ...prev, department: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white"
-                >
-                  <option value="ALL">All Departments</option>
-                  {departments && departments.length > 0 ? (
-                    departments.map(dept => (
-                      <option key={dept} value={dept}>
-                        {dept}
-                      </option>
-                    ))
-                  ) : (
-                    allDepartments && allDepartments.length > 0 && allDepartments.map(dept => (
-                      <option key={dept.id || dept.name} value={dept.name}>
-                        {dept.name}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Start Date</label>
-                  <input
-                    type="date"
-                    value={exportModal.startDate}
-                    onChange={(e) => setExportModal(prev => ({ ...prev, startDate: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-                    max={exportModal.endDate || new Date().toISOString().split('T')[0]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">End Date</label>
-                  <input
-                    type="date"
-                    value={exportModal.endDate}
-                    onChange={(e) => setExportModal(prev => ({ ...prev, endDate: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-                    min={exportModal.startDate}
-                    max={new Date().toISOString().split('T')[0]}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Status Filter</label>
-                <select
-                  value={exportModal.selectedStatus}
-                  onChange={(e) => setExportModal(prev => ({ ...prev, selectedStatus: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white"
-                >
-                  <option value="ALL">All Statuses</option>
-                  {exportModal.module === 'CL' ? (
-                    CL_STATUS_SECTIONS.map(section => (
-                      <option key={section.key} value={section.key}>{section.label}</option>
-                    ))
-                  ) : (
-                    IDP_STATUS_SECTIONS.map(section => (
-                      <option key={section.key} value={section.key}>{section.label}</option>
-                    ))
-                  )}
-                </select>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="flex items-center justify-end gap-3 p-6 border-t border-gray-200 bg-gray-50">
-              <button
-                onClick={closeExportModal}
-                className="px-4 py-2 text-sm text-gray-700 border border-gray-300 rounded-md hover:bg-gray-100 transition-colors"
-                disabled={exportModal.loading}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleExportCSV}
-                className={`px-6 py-2 text-sm text-white rounded-md transition-all flex items-center gap-2 ${
-                  exportModal.loading 
-                    ? 'bg-gray-400 cursor-not-allowed' 
-                    : !exportModal.startDate || !exportModal.endDate
-                    ? 'bg-gray-400 cursor-not-allowed'
-                    : 'bg-blue-600 hover:bg-blue-700 hover:shadow-md'
-                }`}
-                disabled={exportModal.loading || !exportModal.startDate || !exportModal.endDate}
-                title={!exportModal.startDate || !exportModal.endDate ? 'Please select both start and end dates' : ''}
-              >
-                {exportModal.loading ? (
-                  <>
-                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
-                    Exporting...
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    Export CSV
-                  </>
-                )}
-              </button>
-            </div>
+          <div>
+            <label htmlFor="hr-export-end" className={LABEL}>End date</label>
+            <input
+              id="hr-export-end"
+              type="date"
+              value={exportModal.endDate}
+              onChange={(e) => setExportModal(prev => ({ ...prev, endDate: e.target.value }))}
+              className={INPUT}
+              min={exportModal.startDate}
+              max={new Date().toISOString().split('T')[0]}
+            />
           </div>
         </div>
-      )}
+
+        <div>
+          <label htmlFor="hr-export-status" className={LABEL}>Status filter</label>
+          <select
+            id="hr-export-status"
+            value={exportModal.selectedStatus}
+            onChange={(e) => setExportModal(prev => ({ ...prev, selectedStatus: e.target.value }))}
+            className={SELECT}
+          >
+            <option value="ALL">All Statuses</option>
+            {exportModal.module === 'CL' ? (
+              CL_STATUS_SECTIONS.map(section => (
+                <option key={section.key} value={section.key}>{section.label}</option>
+              ))
+            ) : (
+              IDP_STATUS_SECTIONS.map(section => (
+                <option key={section.key} value={section.key}>{section.label}</option>
+              ))
+            )}
+          </select>
+        </div>
+      </Dialog>
 
       {/* CL Details Modal */}
-      {clDetailsModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-200 bg-opacity-50">
-          <div
-            className="absolute inset-0 backdrop-blur-sm"
-            onClick={closeCLDetailsModal}
-          />
-
-          <div className="relative z-50 bg-white rounded-lg shadow-xl border border-gray-300 max-w-5xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-gray-50">
-              <h3 className="text-lg font-semibold text-gray-800">
-                Competency Leveling Details {clDetailsModal.details?.id ? `(CL #${clDetailsModal.details.id})` : ''}
-              </h3>
+      <Dialog
+        open={clDetailsModal.open}
+        title={`Competency Leveling Details ${clDetailsModal.details?.id ? `(CL #${clDetailsModal.details.id})` : ''}`}
+        onDismiss={closeCLDetailsModal}
+        size="2xl"
+        bodyClassName="px-5 py-5"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={closeCLDetailsModal}
+              className={BTN_SECONDARY}
+            >
+              Close
+            </button>
+            {clDetailsModal.details?.id && (
               <button
-                onClick={closeCLDetailsModal}
-                className="text-gray-400 hover:text-gray-600 transition text-2xl leading-none"
+                type="button"
+                onClick={() => {
+                  closeCLDetailsModal();
+                  goTo(`/futura/cl/hr/review/${clDetailsModal.details.id}`);
+                }}
+                className={BTN_PRIMARY}
               >
-                ×
+                Go to Review Form
               </button>
-            </div>
+            )}
+          </>
+        }
+      >
+        {clDetailsModal.loading && (
+          <LoadingState label="Loading CL details…" />
+        )}
 
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-6">
-              {clDetailsModal.loading && (
-                <div className="text-center py-8 text-gray-500">
-                  Loading CL details...
+        {!clDetailsModal.loading && !clDetailsModal.details && (
+          <p className="py-8 text-center text-sm text-gray-500">
+            No details available.
+          </p>
+        )}
+
+        {!clDetailsModal.loading && clDetailsModal.details && (
+          <div className="space-y-6">
+            {/* Basic Info */}
+            <section className={`${CARD} p-4`}>
+              <h4 className="mb-3 text-sm font-semibold text-gray-800">Basic Information</h4>
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm md:grid-cols-2">
+                <div className="flex gap-2">
+                  <dt className="text-gray-500">CL ID:</dt>
+                  <dd className="font-medium text-gray-800">{clDetailsModal.details.id}</dd>
                 </div>
-              )}
-
-              {!clDetailsModal.loading && !clDetailsModal.details && (
-                <div className="text-center py-8 text-gray-500">
-                  No details available.
+                <div className="flex gap-2">
+                  <dt className="text-gray-500">Employee:</dt>
+                  <dd className="font-medium text-gray-800">{clDetailsModal.details.employee_name}</dd>
                 </div>
-              )}
+                <div className="flex gap-2">
+                  <dt className="text-gray-500">Supervisor:</dt>
+                  <dd className="font-medium text-gray-800">{clDetailsModal.details.supervisor_name}</dd>
+                </div>
+                <div className="flex items-center gap-2">
+                  <dt className="text-gray-500">Status:</dt>
+                  <dd><span className={statusBadgeClass(clDetailsModal.details.status)}>{displayStatus(clDetailsModal.details.status)}</span></dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="text-gray-500">Department:</dt>
+                  <dd className="font-medium text-gray-800">{clDetailsModal.details.department_name || 'N/A'}</dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="text-gray-500">Total Score:</dt>
+                  <dd className="font-medium tabular-nums text-gray-800">{clDetailsModal.details.total_score || 'N/A'}</dd>
+                </div>
+                <div className="flex gap-2 md:col-span-2">
+                  <dt className="text-gray-500">Created:</dt>
+                  <dd className="font-medium text-gray-800">
+                    {clDetailsModal.details.created_at ? new Date(clDetailsModal.details.created_at).toLocaleString() : 'N/A'}
+                  </dd>
+                </div>
+              </dl>
+            </section>
 
-              {!clDetailsModal.loading && clDetailsModal.details && (
-                <div className="space-y-6">
-                  {/* Basic Info */}
-                  <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
-                    <h4 className="text-sm font-semibold text-blue-700 mb-3">Basic Information</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <span className="text-gray-600">CL ID:</span>
-                        <span className="ml-2 font-medium text-gray-800">{clDetailsModal.details.id}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Employee:</span>
-                        <span className="ml-2 font-medium text-gray-800">{clDetailsModal.details.employee_name}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Supervisor:</span>
-                        <span className="ml-2 font-medium text-gray-800">{clDetailsModal.details.supervisor_name}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Status:</span>
-                        <span className="ml-2 font-medium text-blue-600">{displayStatus(clDetailsModal.details.status)}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Department:</span>
-                        <span className="ml-2 font-medium text-gray-800">{clDetailsModal.details.department_name || 'N/A'}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Total Score:</span>
-                        <span className="ml-2 font-medium text-green-600">{clDetailsModal.details.total_score || 'N/A'}</span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-gray-600">Created:</span>
-                        <span className="ml-2 font-medium text-gray-800">
-                          {clDetailsModal.details.created_at ? new Date(clDetailsModal.details.created_at).toLocaleString() : 'N/A'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Competency Items */}
-                  {clDetailsModal.details.items && clDetailsModal.details.items.length > 0 && (
-                    <div className="bg-white rounded-lg border border-gray-200">
-                      <h4 className="text-sm font-semibold text-gray-700 p-4 border-b border-gray-200">Competency Assessment Items</h4>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                          <thead className="bg-gray-50">
-                            <tr>
-                              <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 uppercase">Competency</th>
-                              <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600 uppercase">Weight (%)</th>
-                              <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600 uppercase">MPLR</th>
-                              <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600 uppercase">Level</th>
-                              <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600 uppercase">Score</th>
-                              <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 uppercase">Comments (Justification / Trainings / Certificates, Etc)</th>
-                              <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600 uppercase">PDF</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-gray-200">
-                            {clDetailsModal.details.items.map((item, idx) => (
-                              <tr key={idx} className="hover:bg-gray-50">
-                                <td className="px-4 py-3 text-gray-800">{item.competency_name || 'N/A'}</td>
-                                <td className="px-4 py-3 text-center text-gray-700">{item.weight || 0}%</td>
-                                <td className="px-4 py-3 text-center text-gray-700">{item.mplr || 'N/A'}</td>
-                                <td className="px-4 py-3 text-center font-medium text-blue-600">{item.assigned_level || 'N/A'}</td>
-                                <td className="px-4 py-3 text-center font-semibold text-green-600">
-                                  {((item.weight / 100) * item.assigned_level).toFixed(2)}
-                                </td>
-                                <td className="px-4 py-3 text-gray-700 text-xs">{item.justification || '-'}</td>
-                                <td className="px-4 py-3 text-center">
-                                  {item.pdf_path ? (
-                                    <a
-                                      href={`${import.meta.env.VITE_API_BASE_URL}/${String(item.pdf_path).replace(/\\/g, '/').replace(/^\/+/, '')}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-blue-600 hover:text-blue-800 underline text-xs"
-                                    >
-                                      View
-                                    </a>
-                                  ) : (
-                                    <span className="text-gray-400 text-xs">-</span>
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Remarks */}
-                  {clDetailsModal.details.remarks && (
-                    <div className="bg-yellow-50 rounded-lg p-4 border border-yellow-200">
-                      <h4 className="text-sm font-semibold text-gray-700 mb-2">Remarks</h4>
-                      <p className="text-sm text-gray-700 whitespace-pre-wrap">{clDetailsModal.details.remarks}</p>
-                    </div>
-                  )}
-
-                  {/* Decisions */}
-                  {(clDetailsModal.details.hr_decision || clDetailsModal.details.manager_decision) && (
-                    <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
-                      <h4 className="text-sm font-semibold text-gray-700 mb-3">Review Decisions</h4>
-                      <div className="space-y-2 text-sm">
-                        {clDetailsModal.details.hr_decision && (
-                          <div>
-                            <span className="text-gray-600">HR Decision:</span>
-                            <span className="ml-2 font-medium text-gray-800">{clDetailsModal.details.hr_decision}</span>
-                            {clDetailsModal.details.hr_remarks && (
-                              <p className="mt-1 text-xs text-gray-600 ml-4">💬 {clDetailsModal.details.hr_remarks}</p>
+            {/* Competency Items */}
+            {clDetailsModal.details.items && clDetailsModal.details.items.length > 0 && (
+              <div className={TABLE_WRAP}>
+                <h4 className="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-gray-800">Competency Assessment Items</h4>
+                <div className="overflow-x-auto">
+                  <table className={TABLE}>
+                    <thead className={THEAD}>
+                      <tr>
+                        <Th>Competency</Th>
+                        <Th className="text-center">Weight (%)</Th>
+                        <Th className="text-center">MPLR</Th>
+                        <Th className="text-center">Level</Th>
+                        <Th className="text-center">Score</Th>
+                        <Th>Comments (Justification / Trainings / Certificates, Etc)</Th>
+                        <Th className="text-center">PDF</Th>
+                      </tr>
+                    </thead>
+                    <tbody className={TBODY}>
+                      {clDetailsModal.details.items.map((item, idx) => (
+                        <tr key={idx} className={TR}>
+                          <Td className="text-gray-800">{item.competency_name || 'N/A'}</Td>
+                          <Td className="text-center tabular-nums">{item.weight || 0}%</Td>
+                          <Td className="text-center tabular-nums">{item.mplr || 'N/A'}</Td>
+                          <Td className="text-center font-medium tabular-nums text-gray-800">{item.assigned_level || 'N/A'}</Td>
+                          <Td className="text-center font-semibold tabular-nums text-gray-800">
+                            {((item.weight / 100) * item.assigned_level).toFixed(2)}
+                          </Td>
+                          <Td className="text-xs">{item.justification || '-'}</Td>
+                          <Td className="text-center">
+                            {item.pdf_path ? (
+                              <a
+                                href={`${import.meta.env.VITE_API_BASE_URL}/${String(item.pdf_path).replace(/\\/g, '/').replace(/^\/+/, '')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={BTN_ROW}
+                              >
+                                View
+                              </a>
+                            ) : (
+                              <span className="text-xs text-gray-400">-</span>
                             )}
-                          </div>
-                        )}
-                        {clDetailsModal.details.manager_decision && (
-                          <div>
-                            <span className="text-gray-600">Manager Decision:</span>
-                            <span className="ml-2 font-medium text-gray-800">{clDetailsModal.details.manager_decision}</span>
-                            {clDetailsModal.details.manager_remarks && (
-                              <p className="mt-1 text-xs text-gray-600 ml-4">💬 {clDetailsModal.details.manager_remarks}</p>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                          </Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Remarks */}
+            {clDetailsModal.details.remarks && (
+              <section className={`${CARD} p-4`}>
+                <h4 className="mb-2 text-sm font-semibold text-gray-800">Remarks</h4>
+                <p className="whitespace-pre-wrap text-sm text-gray-700">{clDetailsModal.details.remarks}</p>
+              </section>
+            )}
+
+            {/* Decisions */}
+            {(clDetailsModal.details.hr_decision || clDetailsModal.details.manager_decision) && (
+              <section className={`${CARD} p-4`}>
+                <h4 className="mb-3 text-sm font-semibold text-gray-800">Review Decisions</h4>
+                <div className="space-y-3 text-sm">
+                  {clDetailsModal.details.hr_decision && (
+                    <div>
+                      <span className="text-gray-500">HR Decision:</span>
+                      <span className="ml-2 font-medium text-gray-800">{clDetailsModal.details.hr_decision}</span>
+                      {clDetailsModal.details.hr_remarks && (
+                        <p className="mt-1 border-l-2 border-gray-200 pl-3 text-xs text-gray-600">{clDetailsModal.details.hr_remarks}</p>
+                      )}
+                    </div>
+                  )}
+                  {clDetailsModal.details.manager_decision && (
+                    <div>
+                      <span className="text-gray-500">Manager Decision:</span>
+                      <span className="ml-2 font-medium text-gray-800">{clDetailsModal.details.manager_decision}</span>
+                      {clDetailsModal.details.manager_remarks && (
+                        <p className="mt-1 border-l-2 border-gray-200 pl-3 text-xs text-gray-600">{clDetailsModal.details.manager_remarks}</p>
+                      )}
                     </div>
                   )}
                 </div>
-              )}
-            </div>
-
-            {/* Footer */}
-            <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
-              <button
-                onClick={closeCLDetailsModal}
-                className="px-4 py-2 text-sm rounded-md bg-gray-600 text-white hover:bg-gray-700 transition"
-              >
-                Close
-              </button>
-              {clDetailsModal.details?.id && (
-                <button
-                  onClick={() => {
-                    closeCLDetailsModal();
-                    goTo(`/futura/cl/hr/review/${clDetailsModal.details.id}`);
-                  }}
-                  className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 transition"
-                >
-                  Go to Review Form
-                </button>
-              )}
-            </div>
+              </section>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </Dialog>
     </div>
   );
 }
@@ -2165,137 +2152,124 @@ function _isCompletedStatus(status) {
 
 /* COMPONENTS */
 
-function SummaryCard({ label, value, gradientClass }) {
-  return (
-    <div className={`p-4 rounded shadow-md bg-gradient-to-r ${gradientClass}`}>
-      <h3 className="text-sm text-white/80">{label}</h3>
-      <p className="text-3xl font-semibold text-white mt-1">{value}</p>
-    </div>
-  );
-}
-
 function CLTable({ data, onCLClick }) {
   return (
-    <div className="bg-white shadow rounded overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-200 text-sm">
-        <thead className="bg-gray-50">
-          <tr>
-            <Th>CL ID</Th>
-            <Th>Employee</Th>
-            <Th>Employee ID</Th>
-            <Th>Department</Th>
-            <Th>Position</Th>
-            <Th>Supervisor</Th>
-            <Th>Status</Th>
-            <Th>Score</Th>
-            <Th>Submitted At</Th>
-            <Th>Actions</Th>
-          </tr>
-        </thead>
-
-        <tbody className="divide-y divide-gray-200">
-          {data.map((item, idx) => (
-            <tr key={`${item.id}-${idx}`} className="hover:bg-gray-50">
-              <Td>{item.id}</Td>
-              <Td>{item.employee_name}</Td>
-              <Td>{item.employee_code || item.employee_id}</Td>
-              <Td>{item.department_name}</Td>
-              <Td>{item.position_title}</Td>
-              <Td>{item.supervisor_name || '-'}</Td>
-              <Td>
-                {item.status === 'DRAFT' 
-                  ? (item.submitted_at 
-                      ? (item.awaiting_approval_from 
-                          ? `Returned from ${item.awaiting_approval_from.replace('PENDING_', '').replace(/_/g, ' ')}` 
-                          : 'Returned to supervisor')
-                      : 'Draft - Not Submitted')
-                  : displayStatus(item.status)}
-              </Td>
-              <Td>{item.total_score != null ? item.total_score : '-'}</Td>
-              <Td>{item.submitted_at ? new Date(item.submitted_at).toLocaleString() : (item.created_at ? new Date(item.created_at).toLocaleString() : '-')}</Td>
-
-              <Td>
-                <div className="flex gap-2 flex-wrap">
-                  <button
-                    onClick={(e) => { 
-                      e.stopPropagation(); 
-                      onCLClick(item.id);
-                    }}
-                    className="px-3 py-1 rounded text-white text-xs bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800"
-                  >
-                    Review
-                  </button>
-                </div>
-              </Td>
+    <div className={TABLE_WRAP}>
+      <div className="overflow-x-auto">
+        <table className={TABLE}>
+          <thead className={THEAD}>
+            <tr>
+              <Th>CL ID</Th>
+              <Th>Employee</Th>
+              <Th>Employee ID</Th>
+              <Th>Department</Th>
+              <Th>Position</Th>
+              <Th>Supervisor</Th>
+              <Th>Status</Th>
+              <Th>Score</Th>
+              <Th>Submitted At</Th>
+              <Th className="text-right">Actions</Th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+
+          <tbody className={TBODY}>
+            {data.map((item, idx) => (
+              <tr key={`${item.id}-${idx}`} className={TR}>
+                <Td className="font-medium text-gray-800">{item.id}</Td>
+                <Td className="text-gray-800">{item.employee_name}</Td>
+                <Td>{item.employee_code || item.employee_id}</Td>
+                <Td>{item.department_name}</Td>
+                <Td>{item.position_title}</Td>
+                <Td>{item.supervisor_name || '-'}</Td>
+                <Td>
+                  <span className={statusBadgeClass(item.status)}>
+                    {item.status === 'DRAFT'
+                      ? (item.submitted_at
+                          ? (item.awaiting_approval_from
+                              ? `Returned from ${item.awaiting_approval_from.replace('PENDING_', '').replace(/_/g, ' ')}`
+                              : 'Returned to supervisor')
+                          : 'Draft - Not Submitted')
+                      : displayStatus(item.status)}
+                  </span>
+                </Td>
+                <Td className="tabular-nums">{item.total_score != null ? item.total_score : '-'}</Td>
+                <Td className="whitespace-nowrap text-gray-500">{item.submitted_at ? new Date(item.submitted_at).toLocaleString() : (item.created_at ? new Date(item.created_at).toLocaleString() : '-')}</Td>
+
+                <Td className="text-right">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onCLClick(item.id);
+                      }}
+                      className={BTN_ROW}
+                    >
+                      Review
+                    </button>
+                  </div>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 function IDPTable({ data, goTo }) {
-  
+
   return (
-    <div className="bg-white shadow rounded overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-200 text-sm">
-        <thead className="bg-gray-50">
-          <tr>
-            <Th>IDP ID</Th>
-            <Th>Employee</Th>
-            <Th>Employee ID</Th>
-            <Th>Department</Th>
-            <Th>Position</Th>
-            <Th>Supervisor</Th>
-            <Th>Status</Th>
-            <Th>Submitted At</Th>
-            <Th>Actions</Th>
-          </tr>
-        </thead>
+    <div className={TABLE_WRAP}>
+      <div className="overflow-x-auto">
+        <table className={TABLE}>
+          <thead className={THEAD}>
+            <tr>
+              <Th>IDP ID</Th>
+              <Th>Employee</Th>
+              <Th>Employee ID</Th>
+              <Th>Department</Th>
+              <Th>Position</Th>
+              <Th>Supervisor</Th>
+              <Th>Status</Th>
+              <Th>Submitted At</Th>
+              <Th className="text-right">Actions</Th>
+            </tr>
+          </thead>
 
-        <tbody className="divide-y divide-gray-200">
-          {data.map((item, idx) => {
-            return (
-              <tr key={`${item.id}-${idx}`} className="hover:bg-gray-50">
-                <Td>{item.id}</Td>
-                <Td>{item.employee_name}</Td>
-                <Td>{item.employee_code || item.employee_id}</Td>
-                <Td>{item.department_name}</Td>
-                <Td>{item.position_title || '-'}</Td>
-                <Td>{item.supervisor_name || '-'}</Td>
-                <Td>{displayStatus(item.status)}</Td>
-                <Td>{item.submitted_at ? new Date(item.submitted_at).toLocaleString() : (item.created_at ? new Date(item.created_at).toLocaleString() : '-')}</Td>
+          <tbody className={TBODY}>
+            {data.map((item, idx) => {
+              return (
+                <tr key={`${item.id}-${idx}`} className={TR}>
+                  <Td className="font-medium text-gray-800">{item.id}</Td>
+                  <Td className="text-gray-800">{item.employee_name}</Td>
+                  <Td>{item.employee_code || item.employee_id}</Td>
+                  <Td>{item.department_name}</Td>
+                  <Td>{item.position_title || '-'}</Td>
+                  <Td>{item.supervisor_name || '-'}</Td>
+                  <Td><span className={statusBadgeClass(item.status)}>{displayStatus(item.status)}</span></Td>
+                  <Td className="whitespace-nowrap text-gray-500">{item.submitted_at ? new Date(item.submitted_at).toLocaleString() : (item.created_at ? new Date(item.created_at).toLocaleString() : '-')}</Td>
 
-                <Td>
-                  <div className="flex gap-2 flex-wrap">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); goTo(`/futura/hr/idp/${item.id}?viewOnly=true`); }}
-                      className="px-3 py-1 rounded text-white text-xs bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800"
-                    >
-                      View
-                    </button>
-                  </div>
-                </Td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  <Td className="text-right">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); goTo(`/futura/hr/idp/${item.id}?viewOnly=true`); }}
+                        className={BTN_ROW}
+                      >
+                        View
+                      </button>
+                    </div>
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
-}
-
-function Th({ children }) {
-  return (
-    <th className="px-4 py-2 text-left text-xs font-semibold uppercase text-gray-500">
-      {children}
-    </th>
-  );
-}
-
-function Td({ children }) {
-  return <td className="px-4 py-2 text-gray-700">{children}</td>;
 }
 
 function Modal({
@@ -2308,37 +2282,25 @@ function Modal({
   onConfirm,
   onClose,
 }) {
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white rounded-lg shadow-lg max-w-md w-full mx-4">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
-        </div>
-        <div className="px-6 py-4">
-          <p className="text-sm text-gray-700 whitespace-pre-line">{message}</p>
-        </div>
-        <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-2">
+    <Dialog
+      open={open}
+      title={title}
+      footer={
+        <>
           {showCancel && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm rounded border border-gray-300 text-gray-700 hover:bg-gray-100"
-            >
+            <button type="button" onClick={onClose} className={BTN_SECONDARY}>
               {cancelText}
             </button>
           )}
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="px-4 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
-          >
+          <button type="button" onClick={onConfirm} className={BTN_PRIMARY}>
             {confirmText}
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <p className="whitespace-pre-line text-sm text-gray-700">{message}</p>
+    </Dialog>
   );
 }
 
@@ -2387,64 +2349,61 @@ function NotificationModal({ open, notification, onProceed, onClose }) {
 
   if (!open || !notification) return null;
 
+  const isUnread = String(notification.status || '').toLowerCase() === 'unread';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white rounded-lg shadow-lg max-w-md w-full mx-4">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h3 className="text-lg font-semibold text-gray-800">Notification Details</h3>
-        </div>
-        <div className="px-6 py-4 space-y-3">
-          <div>
-            <p className="text-xs font-semibold text-gray-500 uppercase">Message</p>
-            <p className="text-sm text-gray-800 mt-1">
-              {notification.message || notification.title || 'No message'}
-            </p>
-          </div>
-          {notification.module && (
-            <div>
-              <p className="text-xs font-semibold text-gray-500 uppercase">Module</p>
-              <p className="text-sm text-gray-800 mt-1">{notification.module}</p>
-            </div>
-          )}
-          {notification.created_at && (
-            <div>
-              <p className="text-xs font-semibold text-gray-500 uppercase">Time</p>
-              <p className="text-sm text-gray-800 mt-1">
-                {new Date(notification.created_at).toLocaleString()}
-              </p>
-            </div>
-          )}
-          <div>
-            <p className="text-xs font-semibold text-gray-500 uppercase">Status</p>
-            <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-              String(notification.status || '').toLowerCase() === 'unread'
-                ? 'bg-orange-100 text-orange-800'
-                : 'bg-gray-100 text-gray-800'
-            }`}>
-              {notification.status || 'Unknown'}
-            </span>
-          </div>
-        </div>
-        <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm rounded border border-gray-300 text-gray-700 hover:bg-gray-100"
-          >
+    <Dialog
+      open
+      title="Notification Details"
+      onDismiss={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={BTN_SECONDARY}>
             Close
           </button>
           {canProceed && (
             <button
               type="button"
               onClick={() => onProceed && onProceed(notification)}
-              className="px-4 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
+              className={BTN_PRIMARY}
             >
               Go to Form
             </button>
           )}
+        </>
+      }
+    >
+      <dl className="space-y-4 text-sm">
+        <div>
+          <dt className={LABEL}>Message</dt>
+          <dd className="text-gray-800">
+            {notification.message || notification.title || 'No message'}
+          </dd>
         </div>
-      </div>
-    </div>
+        {notification.module && (
+          <div>
+            <dt className={LABEL}>Module</dt>
+            <dd className="text-gray-800">{notification.module}</dd>
+          </div>
+        )}
+        {notification.created_at && (
+          <div>
+            <dt className={LABEL}>Time</dt>
+            <dd className="text-gray-800">
+              {new Date(notification.created_at).toLocaleString()}
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt className={LABEL}>Status</dt>
+          <dd>
+            <span className={isUnread ? BADGE_TONES.info : BADGE}>
+              {notification.status || 'Unknown'}
+            </span>
+          </dd>
+        </div>
+      </dl>
+    </Dialog>
   );
 }
 
@@ -2461,7 +2420,7 @@ function FullRecentActionsModal({ open, recentActions, onClose }) {
       const actionDate = new Date(a.created_at);
       const start = dateFilter.startDate ? new Date(dateFilter.startDate) : null;
       const end = dateFilter.endDate ? new Date(dateFilter.endDate) : null;
-      
+
       if (start && actionDate < start) return false;
       if (end) {
         const endOfDay = new Date(end);
@@ -2469,7 +2428,7 @@ function FullRecentActionsModal({ open, recentActions, onClose }) {
         if (actionDate > endOfDay) return false;
       }
     }
-    
+
     // Search term filtering (search in title, description)
     if (searchTerm.trim()) {
       const search = searchTerm.toLowerCase();
@@ -2477,7 +2436,7 @@ function FullRecentActionsModal({ open, recentActions, onClose }) {
       const matchDescription = (a.description || '').toLowerCase().includes(search);
       if (!matchTitle && !matchDescription) return false;
     }
-    
+
     return true;
   });
 
@@ -2489,7 +2448,7 @@ function FullRecentActionsModal({ open, recentActions, onClose }) {
 
   const filterKey = `${dateFilter.startDate}-${dateFilter.endDate}-${searchTerm}`;
   const [lastFilterKey, setLastFilterKey] = useState(filterKey);
-  
+
   // Reset page when filters change
   if (lastFilterKey !== filterKey) {
     setLastFilterKey(filterKey);
@@ -2499,160 +2458,147 @@ function FullRecentActionsModal({ open, recentActions, onClose }) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-xl font-semibold text-gray-800">Recent Actions</h3>
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 transition"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-          
-          {/* Date Filter */}
-          <div className="space-y-3">
-            <div className="flex gap-4 items-end">
-              <div className="flex-1">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Start Date</label>
-                <input
-                  type="date"
-                  value={dateFilter.startDate}
-                  onChange={(e) => setDateFilter({ ...dateFilter, startDate: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              <div className="flex-1">
-                <label className="block text-xs font-medium text-gray-600 mb-1">End Date</label>
-                <input
-                  type="date"
-                  value={dateFilter.endDate}
-                  onChange={(e) => setDateFilter({ ...dateFilter, endDate: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              <button
-                onClick={() => {
-                  setDateFilter({ startDate: '', endDate: '' });
-                  setSearchTerm('');
-                }}
-                className="px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 rounded"
-              >
-                Clear
-              </button>
-            </div>
-            
-            {/* Search by Employee Name */}
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Search Employee Name</label>
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by employee name..."
-                className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500"
-              />
-            </div>
-          </div>
+    <Dialog open title="Recent Actions" onDismiss={onClose} size="xl" bodyClassName="p-0">
+      {/* Date Filter */}
+      <div className="grid grid-cols-1 gap-3 border-b border-gray-200 px-5 py-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div>
+          <label htmlFor="hr-ra-start" className={LABEL}>Start date</label>
+          <input
+            id="hr-ra-start"
+            type="date"
+            value={dateFilter.startDate}
+            onChange={(e) => setDateFilter({ ...dateFilter, startDate: e.target.value })}
+            className={INPUT}
+          />
         </div>
-        
-        <div className="flex-1 overflow-y-auto p-6">
-          {filteredActions.length === 0 ? (
-            <p className="text-center text-gray-400 py-8">No recent actions found.</p>
-          ) : (
-            <div className="space-y-4">
-              <div className="bg-white shadow rounded overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200 text-sm">
-                  <thead className="bg-gray-50">
+        <div>
+          <label htmlFor="hr-ra-end" className={LABEL}>End date</label>
+          <input
+            id="hr-ra-end"
+            type="date"
+            value={dateFilter.endDate}
+            onChange={(e) => setDateFilter({ ...dateFilter, endDate: e.target.value })}
+            className={INPUT}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setDateFilter({ startDate: '', endDate: '' });
+            setSearchTerm('');
+          }}
+          className={BTN_SECONDARY}
+        >
+          Clear
+        </button>
+
+        {/* Search by Employee Name */}
+        <div className="sm:col-span-3">
+          <label htmlFor="hr-ra-search" className={LABEL}>Search employee name</label>
+          <input
+            id="hr-ra-search"
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search by employee name…"
+            className={INPUT}
+          />
+        </div>
+      </div>
+
+      <div className="px-5 py-4">
+        {filteredActions.length === 0 ? (
+          <p className="py-8 text-center text-sm text-gray-500">No recent actions found.</p>
+        ) : (
+          <div className="space-y-4">
+            <div className={TABLE_WRAP}>
+              <div className="overflow-x-auto">
+                <table className={TABLE}>
+                  <thead className={THEAD}>
                     <tr>
-                      <th className="px-4 py-2 text-left text-xs font-semibold uppercase text-gray-500">Action</th>
-                      <th className="px-4 py-2 text-left text-xs font-semibold uppercase text-gray-500">Description</th>
-                      <th className="px-4 py-2 text-left text-xs font-semibold uppercase text-gray-500">Date</th>
+                      <Th>Action</Th>
+                      <Th>Description</Th>
+                      <Th>Date</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200">
+                  <tbody className={TBODY}>
                     {paginatedActions.map((a, idx) => (
-                      <tr
-                        key={`${a.id}-${idx}`}
-                        className=""
-                      >
-                        <td className="px-4 py-3 text-gray-800 font-medium">{a.title || 'Action'}</td>
-                        <td className="px-4 py-3 text-gray-600">{a.description || '-'}</td>
-                        <td className="px-4 py-3 text-gray-500">
+                      <tr key={`${a.id}-${idx}`}>
+                        <Td className="font-medium text-gray-800">{a.title || 'Action'}</Td>
+                        <Td>{a.description || '-'}</Td>
+                        <Td className="whitespace-nowrap text-gray-500">
                           {a.created_at ? new Date(a.created_at).toLocaleString() : '-'}
-                        </td>
+                        </Td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              
-              {/* Pagination Controls */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-600">
-                      Showing {startIndex + 1}-{Math.min(endIndex, filteredActions.length)} of {filteredActions.length} actions
-                    </span>
-                  </div>
-                  
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                      disabled={currentPage === 1}
-                      className="px-3 py-2 text-sm rounded border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Previous
-                    </button>
-                    
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                        let pageNum;
-                        if (totalPages <= 5) {
-                          pageNum = i + 1;
-                        } else if (currentPage <= 3) {
-                          pageNum = i + 1;
-                        } else if (currentPage >= totalPages - 2) {
-                          pageNum = totalPages - 4 + i;
-                        } else {
-                          pageNum = currentPage - 2 + i;
-                        }
-                        
-                        return (
-                          <button
-                            key={pageNum}
-                            onClick={() => setCurrentPage(pageNum)}
-                            className={`px-3 py-2 text-sm rounded ${
-                              currentPage === pageNum
-                                ? 'bg-blue-500 text-white'
-                                : 'border border-gray-300 bg-white hover:bg-gray-50'
-                            }`}
-                          >
-                            {pageNum}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    
-                    <button
-                      onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                      disabled={currentPage === totalPages}
-                      className="px-3 py-2 text-sm rounded border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
-          )}
-        </div>
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm tabular-nums text-gray-500">
+                  Showing {startIndex + 1}-{Math.min(endIndex, filteredActions.length)} of {filteredActions.length} actions
+                </span>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    className={BTN_ROW}
+                  >
+                    Previous
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum;
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
+                      }
+
+                      return (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          onClick={() => setCurrentPage(pageNum)}
+                          aria-current={currentPage === pageNum ? 'page' : undefined}
+                          className={`inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-xs font-medium tabular-nums transition-colors duration-150 ${
+                            currentPage === pageNum
+                              ? 'border-blue-600/30 bg-blue-50 text-blue-600'
+                              : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                    className={BTN_ROW}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -2697,82 +2643,90 @@ function ProfileModal({ open, user, department, position, onClose }) {
     }
   }
 
+  const profileRows = [
+    ['Name', user.name],
+    ['Employee ID', user.employee_id || user.employee_code || '-'],
+    ['Email', user.email || user.username || '-'],
+    ['Department', department?.name || user.department_name || user.department || '-'],
+    ['Position', position?.title || user.position_title || user.position || '-'],
+    ['Role', user.role],
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white rounded-lg shadow-lg max-w-md w-full mx-4">
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-800">Profile</h3>
-            <p className="text-sm text-gray-500">HR information</p>
-          </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">✕</button>
-        </div>
+    <Dialog
+      open
+      title="Profile"
+      onDismiss={onClose}
+      size="md"
+      bodyClassName="p-0"
+      headerExtra={<span className="text-sm text-gray-500">HR information</span>}
+    >
+      <section className="px-5 py-5">
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+          {profileRows.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-gray-500">{label}</dt>
+              <dd className="mt-0.5 break-words font-medium text-gray-800">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
-        <div className="px-6 py-4 space-y-4">
-          <div>
-            <p className="text-sm font-semibold text-gray-500">Name</p>
-            <p className="text-sm text-gray-800">{user.name}</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-500">Employee ID</p>
-            <p className="text-sm text-gray-800">{user.employee_id || user.employee_code || '-'}</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-500">Email</p>
-            <p className="text-sm text-gray-800">{user.email || user.username || '-'}</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-500">Department</p>
-            <p className="text-sm text-gray-800">{department?.name || user.department_name || user.department || '-'}</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-500">Position</p>
-            <p className="text-sm text-gray-800">{position?.title || user.position_title || user.position || '-'}</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-500">Role</p>
-            <p className="text-sm text-gray-800">{user.role}</p>
-          </div>
+      <section className="border-t border-gray-200 px-5 py-5">
+        <form onSubmit={handleChangePassword}>
+          <h4 className="mb-3 text-sm font-semibold text-gray-800">Change Password</h4>
+          {error && <div className={`mb-4 ${ALERT_ERROR}`} role="alert">{error}</div>}
+          {success && <div className={`mb-4 ${ALERT_SUCCESS}`} role="status">{success}</div>}
 
-          <form onSubmit={handleChangePassword} className="mt-2">
-            <h4 className="text-sm font-semibold text-gray-700 mb-2">Change Password</h4>
-            {error && <div className="text-sm text-red-600 mb-2">{error}</div>}
-            {success && <div className="text-sm text-green-600 mb-2">{success}</div>}
-
-            <div className="space-y-2">
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="hr-pw-current" className={LABEL}>Current password</label>
               <input
+                id="hr-pw-current"
                 type="password"
+                autoComplete="current-password"
                 placeholder="Current password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                className={INPUT}
               />
+            </div>
+            <div>
+              <label htmlFor="hr-pw-new" className={LABEL}>New password</label>
               <input
+                id="hr-pw-new"
                 type="password"
+                autoComplete="new-password"
                 placeholder="New password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                className={INPUT}
               />
+            </div>
+            <div>
+              <label htmlFor="hr-pw-confirm" className={LABEL}>Confirm new password</label>
               <input
+                id="hr-pw-confirm"
                 type="password"
+                autoComplete="new-password"
                 placeholder="Confirm new password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                className={INPUT}
               />
             </div>
+          </div>
 
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded border border-gray-300 text-gray-700 hover:bg-gray-100">Close</button>
-              <button type="submit" disabled={loading} className={`px-4 py-2 text-sm rounded text-white ${loading ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}>
-                {loading ? 'Saving...' : 'Change Password'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" onClick={onClose} className={BTN_SECONDARY}>Close</button>
+            <button type="submit" disabled={loading} className={BTN_PRIMARY}>
+              {loading && <Spinner />}
+              {loading ? 'Saving…' : 'Change Password'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </Dialog>
   );
 }
 
@@ -2782,80 +2736,66 @@ function FullNotificationsModal({ open, notifications, onNotificationClick, onCl
   const unreadCount = notifications.filter(n => String(n.status || '').toLowerCase() === 'unread').length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h3 className="text-xl font-semibold text-gray-800">All Notifications</h3>
-            {unreadCount > 0 && (
-              <button
-                onClick={() => {
-                  onMarkAllRead();
-                }}
-                className="text-sm text-blue-600 hover:text-blue-700 hover:underline"
-              >
-                Mark All as Read ({unreadCount})
-              </button>
-            )}
-          </div>
+    <Dialog
+      open
+      title="All Notifications"
+      onDismiss={onClose}
+      size="xl"
+      bodyClassName="p-2"
+      headerExtra={
+        unreadCount > 0 && (
           <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition"
+            type="button"
+            onClick={() => {
+              onMarkAllRead();
+            }}
+            className={BTN_LINK}
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            Mark all as read ({unreadCount})
           </button>
+        )
+      }
+    >
+      {notifications.length === 0 ? (
+        <p className="py-8 text-center text-sm text-gray-500">No notifications found.</p>
+      ) : (
+        <div className="space-y-0.5">
+          {notifications.map((n, idx) => {
+            const isUnread = String(n.status || '').toLowerCase() === 'unread';
+            return (
+              <button
+                key={`${n.id}-${idx}`}
+                type="button"
+                onClick={() => {
+                  onNotificationClick(n);
+                  onClose();
+                }}
+                className={`${notificationItemClass(isUnread)} px-4 py-3`}
+              >
+                <div className="flex items-start gap-3">
+                  <span
+                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${isUnread ? 'bg-blue-600' : 'bg-transparent'}`}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className={isUnread ? 'font-medium' : ''}>
+                      {n.message || n.title || 'Notification'}
+                    </p>
+                    <p className="mt-1 flex items-center gap-2 text-xs text-gray-500">
+                      {n.created_at && <span>{new Date(n.created_at).toLocaleString()}</span>}
+                      {n.module && <ModuleTag module={n.module} />}
+                    </p>
+                  </div>
+                  {isUnread && (
+                    <span className={BADGE_TONES.info}>Unread</span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
-        
-        <div className="flex-1 overflow-y-auto p-6">
-          {notifications.length === 0 ? (
-            <p className="text-center text-gray-400 py-8">No notifications found.</p>
-          ) : (
-            <div className="space-y-3">
-              {notifications.map((n, idx) => {
-                const isUnread = String(n.status || '').toLowerCase() === 'unread';
-                return (
-                  <button
-                    key={`${n.id}-${idx}`}
-                    type="button"
-                    onClick={() => {
-                      onNotificationClick(n);
-                      onClose();
-                    }}
-                    className={`w-full text-left p-4 rounded-lg border border-gray-200
-                               transition shadow-sm hover:shadow ${
-                                 isUnread ? 'bg-orange-50 hover:bg-orange-100' : 'bg-white hover:bg-gray-50'
-                               }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <p className="font-semibold text-gray-800 mb-1">
-                          {n.message || n.title || 'Notification'}
-                        </p>
-                        {n.module && (
-                          <p className="text-sm text-gray-600 mb-2">Module: {n.module}</p>
-                        )}
-                        {n.created_at && (
-                          <p className="text-xs text-gray-400">
-                            {new Date(n.created_at).toLocaleString()}
-                          </p>
-                        )}
-                      </div>
-                      {isUnread && (
-                        <span className="ml-4 px-2 py-1 bg-orange-100 text-orange-700 text-xs rounded-full">
-                          Unread
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      )}
+    </Dialog>
   );
 }
 

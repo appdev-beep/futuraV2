@@ -30,12 +30,13 @@ export function RoleSwitcher({ className = '' }) {
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      <span className="text-sm text-gray-500 whitespace-nowrap">Acting as</span>
+      <span className="hidden text-sm text-gray-500 whitespace-nowrap sm:inline">Acting as</span>
       <select
         value={activeRole || ''}
         onChange={handleChange}
-        className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+        className="max-w-28 text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:ring-2 focus:ring-blue-500 outline-none sm:max-w-none"
         title="Switch your active role"
+        aria-label="Acting as"
       >
         {roles.map((r) => (
           <option key={r} value={r}>

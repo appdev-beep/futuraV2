@@ -1,21 +1,23 @@
 import React from 'react';
 import { MagnifyingGlassIcon, XMarkIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
-
-function Th({ children }) {
-  return (
-    <th className="px-4 py-2 text-left text-xs font-semibold uppercase text-gray-500">{children}</th>
-  );
-}
-
-function Td({ children }) {
-  return <td className="px-4 py-2 text-gray-700">{children}</td>;
-}
+import { StatCard, SectionHeader, EmptyState, LoadingState, Th, Td } from '../../components/DashboardUI';
+import {
+  BTN_ROW,
+  BTN_ROW_DANGER,
+  TABLE,
+  TABLE_WRAP,
+  TBODY,
+  THEAD,
+  TR,
+  statusBadgeClass,
+} from '../../components/dashboardStyles';
 
 function CLTable({ data, goTo, onDelete }) {
   return (
-    <div className="bg-white shadow rounded overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-200 text-sm">
-        <thead className="bg-gray-50">
+    <div className={TABLE_WRAP}>
+      <div className="overflow-x-auto">
+      <table className={TABLE}>
+        <thead className={THEAD}>
           <tr>
             <Th>CL ID</Th>
             <Th>Employee</Th>
@@ -25,19 +27,19 @@ function CLTable({ data, goTo, onDelete }) {
             <Th>Final Score</Th>
             <Th>Status</Th>
             <Th>Submitted At</Th>
-            <Th>Actions</Th>
+            <Th className="text-right">Actions</Th>
           </tr>
         </thead>
 
-        <tbody className="divide-y divide-gray-200">
+        <tbody className={TBODY}>
           {data.map((item, idx) => (
-            <tr key={`${item.id}-${idx}`} className="hover:bg-gray-50">
-              <Td>{item.id}</Td>
-              <Td>{item.employee_name}</Td>
+            <tr key={`${item.id}-${idx}`} className={TR}>
+              <Td className="font-medium text-gray-800">{item.id}</Td>
+              <Td className="text-gray-800">{item.employee_name}</Td>
               <Td>{item.employee_id || item.employee_code}</Td>
               <Td>{item.department_name}</Td>
               <Td>{item.position_title}</Td>
-              <Td>{(() => {
+              <Td className="tabular-nums">{(() => {
                 // Prefer backend-provided total_score (score at creation) when available
                 if (item.total_score != null) return Number(item.total_score).toFixed(2);
 
@@ -73,6 +75,7 @@ function CLTable({ data, goTo, onDelete }) {
                 return '0.00';
               })()}</Td>
               <Td>
+                <span className={statusBadgeClass(item.status)}>
                 {item.status === 'PENDING_AM' ? 'For Assistant Manager Review' :
                  item.status === 'PENDING_MANAGER' ? 'For Manager Approval' :
                  item.status === 'PENDING_HR' ? 'For HR Approval' :
@@ -85,25 +88,22 @@ function CLTable({ data, goTo, onDelete }) {
                  item.status === 'FOR_COMPLETION' ? 'For Completion' :
                  item.status === 'DRAFT' ? (item.awaiting_approval_from ? `Returned from ${item.awaiting_approval_from.replace('PENDING_', '').replace(/_/g, ' ')}` : 'Draft - Not Submitted') :
                  item.status}
+                </span>
               </Td>
-              <Td>{item.submitted_at ? new Date(item.submitted_at).toLocaleString() : '-'}</Td>
+              <Td className="whitespace-nowrap text-gray-500">{item.submitted_at ? new Date(item.submitted_at).toLocaleString() : '-'}</Td>
 
-              <Td>
-                <div className="flex gap-2 flex-wrap">
+              <Td className="text-right">
+                <div className="flex flex-wrap justify-end gap-2">
                   <button
                     onClick={() => goTo(`/cl/supervisor/review/${item.id}`)}
-                    className="px-3 py-1 rounded text-white text-xs
-                             bg-gradient-to-r from-blue-500 to-blue-700
-                             hover:from-blue-600 hover:to-blue-800"
+                    className={BTN_ROW}
                   >
                     Review
                   </button>
 
                   <button
                     onClick={() => onDelete(item.id)}
-                    className="px-3 py-1 rounded text-white text-xs
-                             bg-gradient-to-r from-red-500 to-red-700
-                             hover:from-red-600 hover:to-red-800"
+                    className={BTN_ROW_DANGER}
                   >
                     Delete
                   </button>
@@ -113,15 +113,7 @@ function CLTable({ data, goTo, onDelete }) {
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-function SummaryCard({ label, value, gradientClass }) {
-  return (
-    <div className={`p-4 rounded shadow-md bg-gradient-to-r ${gradientClass}`}>
-      <h3 className="text-sm text-white/80">{label}</h3>
-      <p className="text-3xl font-semibold text-white mt-1">{value}</p>
+      </div>
     </div>
   );
 }
@@ -142,33 +134,21 @@ export default function SupervisorCL({
 }) {
   return (
     <>
-      {loading && <p>Loading...</p>}
+      {loading && <LoadingState />}
 
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-        <SummaryCard
-          label="Competencies Levelling For Approval"
-          value={summary.clPending}
-          gradientClass="from-yellow-400 to-orange-500"
-        />
-        <SummaryCard
-          label="Returned Competency Levelling"
-          value={summary.clReturned}
-          gradientClass="from-red-400 to-red-600"
-        />
-        <SummaryCard
-          label="Approved Competency Levelling"
-          value={summary.clApproved}
-          gradientClass="from-emerald-400 to-emerald-700"
-        />
+      <section className="mb-8 grid grid-cols-1 gap-4 @xl:grid-cols-3">
+        <StatCard label="Competency Levelling for approval" value={summary.clPending} gradientClass="from-yellow-400 to-orange-500" />
+        <StatCard label="Returned Competency Levelling" value={summary.clReturned} gradientClass="from-red-400 to-red-600" />
+        <StatCard label="Approved Competency Levelling" value={summary.clApproved} gradientClass="from-emerald-400 to-emerald-700" />
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold mb-3">{activeLabel}</h2>
+        <SectionHeader title={activeLabel} />
 
         {activeSection === 'ALL' ? (
           <div>
             {paginatedData.length === 0 ? (
-              <p className="text-gray-400 text-sm italic">No employees in this status.</p>
+              <EmptyState title="No employees in this status." />
             ) : (
               <>
                 <CLTable data={paginatedData} goTo={goTo} onDelete={handleDeleteCL} showSection={true} />
@@ -186,7 +166,7 @@ export default function SupervisorCL({
           (() => {
             const items = paginatedData;
             if (items.length === 0) {
-              return <p className="text-gray-400 text-sm italic">No employees in this status.</p>;
+              return <EmptyState title="No employees in this status." />;
             }
             return (
               <>
@@ -247,8 +227,8 @@ function Pagination({
   if (totalPages <= 1) return null;
   
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-      <div className="flex items-center gap-2 text-sm text-gray-700">
+    <div className="mt-4 flex flex-col items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 sm:flex-row">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
         <span>Show</span>
         <select 
           value={itemsPerPage} 
@@ -256,7 +236,8 @@ function Pagination({
             setItemsPerPage(Number(e.target.value));
             setCurrentPage(1);
           }}
-          className="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+          aria-label="Rows per page"
+          className="h-8 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-800 focus:border-blue-600 focus:outline-none focus:ring-3 focus:ring-blue-600/15"
         >
           <option value={5}>5</option>
           <option value={10}>10</option>
@@ -264,14 +245,14 @@ function Pagination({
           <option value={50}>50</option>
         </select>
         <span>entries</span>
-        <span className="ml-4">Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems} entries</span>
+        <span className="sm:ml-4">Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems} entries</span>
       </div>
       
       <div className="flex items-center gap-1">
         <button
           onClick={() => setCurrentPage(currentPage - 1)}
           disabled={currentPage === 1}
-          className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          className={BTN_ROW}
         >
           Previous
         </button>
@@ -283,10 +264,11 @@ function Pagination({
             <button
               key={page}
               onClick={() => setCurrentPage(page)}
-              className={`px-3 py-1 text-sm border rounded ${
+              aria-current={currentPage === page ? 'page' : undefined}
+              className={`h-8 min-w-8 rounded-md px-2 text-xs font-medium tabular-nums transition-colors duration-150 ${
                 currentPage === page
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'border-gray-300 hover:bg-gray-50'
+                  ? 'bg-blue-50 text-blue-600'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-800'
               }`}
             >
               {page}
@@ -297,7 +279,7 @@ function Pagination({
         <button
           onClick={() => setCurrentPage(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          className={BTN_ROW}
         >
           Next
         </button>
