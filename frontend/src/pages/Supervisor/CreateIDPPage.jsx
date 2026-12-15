@@ -156,6 +156,10 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
       const userStr = localStorage.getItem('user');
       if (userStr) {
         const user = JSON.parse(userStr);
+        // Multi-role: act as the currently-selected role when available.
+        const activeRole = localStorage.getItem('activeRole');
+        const myRoles = Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role];
+        if (activeRole && myRoles.includes(activeRole)) return activeRole;
         return user.role;
       }
     } catch (e) {}
@@ -173,6 +177,10 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
       const userStr = localStorage.getItem('user');
       if (userStr) {
         const user = JSON.parse(userStr);
+        // Multi-role: act as the currently-selected role when available.
+        const activeRole = localStorage.getItem('activeRole');
+        const myRoles = Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role];
+        if (activeRole && myRoles.includes(activeRole)) return activeRole;
         return user.role;
       }
     } catch (e) {
@@ -333,7 +341,11 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
   // Upload function for IDP files
   const uploadIDPFile = async (formData) => {
     const token = localStorage.getItem('token');
-    const response = await fetch('http://localhost:4000/api/idp/upload', {
+
+    // Use the configured API base so this works in both local dev
+    // (http://localhost:2000) and production (/futura via reverse proxy).
+    const base = import.meta.env.VITE_API_BASE_URL || '';
+    const response = await fetch(`${base}/api/idp/upload`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
@@ -712,6 +724,11 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
                   competencyName: it.competency_name,
                   competency_area: it.competency_area,
                   assigned_level: it.assigned_level ?? it.self_rating ?? null,
+                  // MPLR (required level for the position). The API has always sent this
+                  // — cl.service getById maps cl_items.mplr_level to both `mplr` and
+                  // `required_level` — but it used to be dropped here, which is why
+                  // eligibility fell back to a hardcoded "level >= 3" rule.
+                  mplr: it.mplr ?? it.required_level ?? null,
                 }));
               }
               // Store the latest approved CL score
@@ -731,6 +748,8 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
                 competencyName: comp.name,
                 competency_area: comp.competency_area,
                 assigned_level: comp.assigned_level ?? comp.assignedLevel ?? comp.assigned ?? null,
+                // getCompetenciesForEmployee returns pc.required_level AS mplr.
+                mplr: comp.mplr ?? comp.required_level ?? null,
               }));
             } catch (e) {
               console.error('Failed to load position competencies', e);
@@ -1847,7 +1866,7 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
                           const role = getUserRole();
                           const status = idpHeader?.status;
                           if (status === 'FOR_COMPLETION' && role === 'HR') {
-                            return areAllActivitiesComplete ? 'Approve Cycle Completion' : 'Cannot Approve - Incomplete Activities';
+                            return areAllActivitiesComplete ? 'Mark Cycle Completed' : 'Cannot Approve - Incomplete Activities';
                           }
                           if (allActivitiesCompleted) {
                             return 'Cycle Completed';
@@ -1865,7 +1884,7 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
                         className="px-6 py-2 rounded-lg bg-red-600 text-white font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/50 disabled:opacity-50 whitespace-nowrap"
                         disabled={actionLoading}
                       >
-                        {actionLoading ? 'Processing...' : 'Return to Supervisor'}
+                        {actionLoading ? 'Processing...' : 'Return'}
                       </button>
                     </>
                   ) : (
@@ -1875,7 +1894,7 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
                         <>
                           <button
                             onClick={idpHeader?.status === 'FOR_COMPLETION' && getUserRole() === 'HR' ? handleApproveCycleCompletion : handleApproveIDP}
-                            className={`px-6 py-2 rounded-lg font-semibold focus:outline-none focus:ring-2 disabled:opacity-50 whitespace-nowrap transition order-1 sm:order-1 ${
+                            className={`px-1 py-2 rounded-lg font-semibold focus:outline-none focus:ring-2 disabled:opacity-50 whitespace-nowrap transition order-1 sm:order-1 ${
                               (idpHeader?.status === 'FOR_COMPLETION' && getUserRole() === 'HR') 
                                 ? (areAllActivitiesComplete 
                                     ? 'bg-green-600 text-white focus:ring-green-500/50' 
@@ -1888,7 +1907,7 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
                               const role = getUserRole();
                               const status = idpHeader?.status;
                               if (status === 'FOR_COMPLETION' && role === 'HR') {
-                                return areAllActivitiesComplete ? 'Approve Cycle Completion' : 'Cannot Approve - Incomplete Activities';
+                                return areAllActivitiesComplete ? 'Mark Cycle Completed' : 'Cannot Approve - Incomplete Activities';
                               }
                               if (allActivitiesCompleted) {
                                 return 'Cycle Completed';
@@ -1903,7 +1922,7 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
 
                           <button
                             onClick={handleReturnIDP}
-                            className="px-6 py-2 rounded-lg bg-red-600 text-white font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/50 disabled:opacity-50 whitespace-nowrap order-2 sm:order-2"
+                            className="px-3 py-2 rounded-lg bg-red-600 text-white font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/50 disabled:opacity-50 whitespace-nowrap order-2 sm:order-2"
                             disabled={actionLoading}
                           >
                             {actionLoading ? 'Processing...' : 'Return to Supervisor'}
@@ -2018,7 +2037,7 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
                         }`}
                       >
                         {actionLoading ? 'Processing...' : 
-                         areAllActivitiesComplete ? 'Approve Cycle Completion' : 
+                         areAllActivitiesComplete ? 'Mark Cycle Completed' : 
                          'Cannot Approve - Incomplete Activities'}
                       </button>
 
@@ -2085,7 +2104,8 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
             <h3 className="text-sm font-semibold text-black">Select Competencies (min 1, max 2)</h3>
             <p className="text-sm text-gray-700 mt-2">
-              Choose up to two competencies from the employee&apos;s competency list to include in this IDP. Only level 1-2 competencies are eligible.
+              Choose up to two competencies from the employee&apos;s competency list to include in this IDP.
+              Only competencies assessed <span className="font-semibold">below</span> the position&apos;s required level (MPLR) are eligible — those are the ones with a development gap to close.
             </p>
 
             <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -2093,9 +2113,22 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
                 const cid = comp.competencyId || comp.competency_id;
                 const currentLevel = comp.assigned_level ?? comp.assignedLevel ?? comp.assigned ?? 1;
                 const checked = selectedCompetencyIds.includes(String(cid));
-                const isLevelTooHigh = currentLevel >= 3;
+
+                // Eligibility is a GAP against the position's required level (MPLR),
+                // not an absolute threshold: a competency assessed at 3 against an MPLR
+                // of 4 is exactly the case an IDP exists to close. Falls back to the old
+                // ">= 3" rule only if MPLR is missing (no such rows in current data).
+                const requiredLevel = comp.mplr ?? comp.required_level ?? null;
+                const isLevelTooHigh = requiredLevel != null
+                  ? Number(currentLevel) >= Number(requiredLevel)
+                  : Number(currentLevel) >= 3;
+
                 const disabled = !checked && (selectedCompetencyIds.length >= 2 || isLevelTooHigh);
-                const tooltipText = isLevelTooHigh ? 'Level 3+ competencies are not eligible for IDP' : '';
+                const tooltipText = isLevelTooHigh
+                  ? (requiredLevel != null
+                      ? `Already at or above the required level (MPLR ${requiredLevel}) — no development gap`
+                      : 'Level 3+ competencies are not eligible for IDP')
+                  : '';
 
                 return (
                   <label
@@ -2123,7 +2156,11 @@ function CreateIDPPage({ routeId, routeEmployeeId } = {}) {
                     <div className="text-sm">
                       <div className={`font-semibold ${isLevelTooHigh ? 'text-gray-500' : 'text-gray-800'}`}>{comp.competencyName || comp.name}</div>
                       <div className={`text-sm font-medium ${isLevelTooHigh ? 'text-gray-500' : 'text-gray-700'}`}>
-                        Current level: {currentLevel}{isLevelTooHigh ? ' (Not eligible)' : ''}
+                        Current level: {currentLevel}
+                        {requiredLevel != null && <> &middot; Required (MPLR): {requiredLevel}</>}
+                        {isLevelTooHigh
+                          ? ' — no gap'
+                          : requiredLevel != null && <span className="text-blue-700"> — gap of {Number(requiredLevel) - Number(currentLevel)}</span>}
                       </div>
                     </div>
                   </label>

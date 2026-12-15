@@ -10,3 +10,4 @@ export { NotificationPanel } from './NotificationPanel';
 export { RecentActionsPanel } from './RecentActionsPanel';
 export { LoadingSpinner } from './LoadingSpinner';
 export { ErrorBoundary } from './ErrorBoundary';
+export { RoleSwitcher } from './RoleSwitcher';

@@ -7,6 +7,7 @@ import 'jspdf-autotable';
 import { exportCLToCSV } from '../../utils/exportUtils';
 import Modal from '../../components/Modal';
 import { displayStatus } from '../../utils/statusHelper';
+import { competencyLabel } from '../../utils/competencyLabel';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 function ManagerReviewCLPage() {
   const { id } = useParams();
@@ -39,13 +40,14 @@ function ManagerReviewCLPage() {
   useEffect(() => {
     const stored = localStorage.getItem('user');
     if (!stored) {
-      window.location.href = '/login';
+      window.location.href = '/futura/login';
       return;
     }
 
     const parsed = JSON.parse(stored);
     const managerRoles = ['Manager', 'HR', 'Admin'];
-    if (!managerRoles.includes(parsed.role)) {
+    const myRoles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : [parsed.role];
+    if (!myRoles.some((r) => managerRoles.includes(r))) {
       showModal('Access Denied', 'Only Managers / HR / Admin can view this page.', 'error');
       setTimeout(() => window.location.href = '/', 2000);
       return;
@@ -76,7 +78,7 @@ function ManagerReviewCLPage() {
   }, [user, id]);
 
   function goBack() {
-    window.location.href = '/manager';
+    window.location.href = '/futura/manager';
   }
 
   // ==========================
@@ -95,7 +97,7 @@ function ManagerReviewCLPage() {
         body: JSON.stringify({ remarks }), // send manager remarks (optional)
       });
       showModal('Success', 'CL approved successfully.', 'success');
-      setTimeout(() => window.location.href = '/manager', 2000);
+      setTimeout(() => window.location.href = '/futura/manager', 2000);
     } catch (err) {
       console.error(err);
       showModal('Error', err.message || 'Failed to approve CL.', 'error');
@@ -121,7 +123,7 @@ function ManagerReviewCLPage() {
         body: JSON.stringify({ remarks }), // send manager remarks when returning
       });
       showModal('Success', 'CL returned to supervisor.', 'success');
-      setTimeout(() => window.location.href = '/manager', 2000);
+      setTimeout(() => window.location.href = '/futura/manager', 2000);
     } catch (err) {
       console.error(err);
       showModal('Error', err.message || 'Failed to return CL.', 'error');
@@ -413,7 +415,7 @@ function ManagerReviewCLPage() {
                   <tbody className="bg-white">
                     {items.map((it) => (
                       <tr key={it.id} className="border-t border-slate-100">
-                        <td className="px-2 py-1 text-slate-800">{it.competency_name}</td>
+                        <td className="px-2 py-1 text-slate-800">{competencyLabel(it.competency_name, it.competency_area)}</td>
                         <td className="px-2 py-1 text-slate-700">{it.required_level}</td>
                         <td className="px-2 py-1 text-slate-700">{it.assigned_level}</td>
                         <td className="px-2 py-1 text-slate-700">{Number(it.weight || 0).toFixed(2)}</td>

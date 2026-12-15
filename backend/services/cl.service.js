@@ -476,7 +476,10 @@ async function submit(id, supervisorRemarks = null) {
   if (nextStatus === 'PENDING_HR') {
     // For HR approval, find any HR user
     const [hrRows] = await db.query(
-      `SELECT id, name FROM users WHERE role = 'HR' AND is_active = 1 LIMIT 1`
+      `SELECT id, name FROM users
+        WHERE (role = 'HR' OR id IN (
+          SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'HR'))
+          AND is_active = 1 LIMIT 1`
     );
     if (hrRows.length > 0) {
       approverId = hrRows[0].id;
@@ -496,8 +499,11 @@ async function submit(id, supervisorRemarks = null) {
     } else {
       // Fallback to department AM
       const [amRows] = await db.query(
-        `SELECT id, name FROM users 
-         WHERE department_id = ? AND role = 'AM' AND is_active = 1 
+        `SELECT id, name FROM users
+         WHERE department_id = ?
+           AND (role = 'AM' OR id IN (
+             SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'AM'))
+           AND is_active = 1
          LIMIT 1`,
         [clHeader.department_id]
       );
@@ -520,8 +526,11 @@ async function submit(id, supervisorRemarks = null) {
     } else {
       // Fallback to department manager
       const [managerRows] = await db.query(
-        `SELECT id, name FROM users 
-         WHERE department_id = ? AND role = 'Manager' AND is_active = 1 
+        `SELECT id, name FROM users
+         WHERE department_id = ?
+           AND (role = 'Manager' OR id IN (
+             SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'Manager'))
+           AND is_active = 1
          LIMIT 1`,
         [clHeader.department_id]
       );
@@ -916,6 +925,8 @@ async function getCompetenciesForEmployee(employeeId) {
         c.id AS competency_id,
         c.name,
         c.description,
+        c.competency_area,
+        c.category,
         pc.required_level     AS mplr,
         pc.max_level_increment
      FROM position_competencies pc
@@ -1605,7 +1616,10 @@ async function employeeApprove(id, approverId, remarks) {
 
     // Get HR users to notify
     const [hrUsers] = await conn.query(
-      `SELECT id FROM users WHERE role = 'HR' LIMIT 1`
+      `SELECT id FROM users
+        WHERE role = 'HR' OR id IN (
+          SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'HR')
+        LIMIT 1`
     );
     if (hrUsers.length > 0 && empRows.length > 0) {
       await createNotification({
@@ -1648,7 +1662,7 @@ async function employeeApprove(id, approverId, remarks) {
       }
 
       // Email all HR users
-      const [hrEmailRows] = await db.query(`SELECT id, email, name FROM users WHERE role = 'HR' AND is_active = 1`);
+      const [hrEmailRows] = await db.query(`SELECT id, email, name FROM users WHERE (role = 'HR' OR id IN (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'HR')) AND is_active = 1`);
       if (hrEmailRows && hrEmailRows.length) {
         const hrSubject = `CL #${id} Pending HR Approval`;
         const hrHtml = `
@@ -2260,12 +2274,17 @@ async function findApproverByRole(department_id, role, employee_id = null) {
     }
   }
   
-  // Fallback to department-based lookup
+  // Fallback to department-based lookup (multi-role aware)
   const [rows] = await db.query(
-    `SELECT * FROM users WHERE department_id = ? AND role = ? AND is_active = 1 LIMIT 1`,
-    [department_id, role]
+    `SELECT * FROM users
+      WHERE department_id = ?
+        AND (role = ? OR id IN (
+          SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = ?))
+        AND is_active = 1
+      LIMIT 1`,
+    [department_id, role, role]
   );
-  
+
   return rows.length > 0 ? rows[0] : null;
 }
 
@@ -2475,7 +2494,7 @@ async function exportCLForSupervisor({ startDate, endDate, department, status, s
     FROM cl_headers ch
     JOIN users e ON ch.employee_id = e.id
     LEFT JOIN users s ON ch.supervisor_id = s.id  
-    LEFT JOIN users m ON ch.manager_id = m.id
+    LEFT JOIN users m ON e.manager_id = m.id
     LEFT JOIN users hr ON ch.hr_id = hr.id
     JOIN departments d ON ch.department_id = d.id
     JOIN positions p ON e.position_id = p.id
@@ -2709,7 +2728,7 @@ async function exportCLForAM({ startDate, endDate, department, status, amId }) {
     LEFT JOIN positions p ON e.position_id = p.id
     LEFT JOIN users s ON ch.supervisor_id = s.id
     LEFT JOIN users am ON e.am_id = am.id
-    LEFT JOIN users m ON ch.manager_id = m.id
+    LEFT JOIN users m ON e.manager_id = m.id
     WHERE 1 = 1
   `;
   
@@ -2794,7 +2813,7 @@ async function exportCLForAM({ startDate, endDate, department, status, amId }) {
           LEFT JOIN positions p ON e.position_id = p.id
           LEFT JOIN users s ON ch.supervisor_id = s.id
           LEFT JOIN users am ON e.am_id = am.id
-          LEFT JOIN users m ON ch.manager_id = m.id
+          LEFT JOIN users m ON e.manager_id = m.id
           WHERE e.department_id = ?
         `;
 
@@ -2931,19 +2950,21 @@ async function exportCLForManager({ startDate, endDate, department, status, mana
     LEFT JOIN positions p ON e.position_id = p.id
     LEFT JOIN users s ON ch.supervisor_id = s.id
     LEFT JOIN users am ON e.am_id = am.id
-    LEFT JOIN users m ON ch.manager_id = m.id
+    LEFT JOIN users m ON e.manager_id = m.id
     WHERE 1 = 1
   `;
   
   const params = [];
   
-  // Filter by Manager: include CLs where the CL was assigned to this manager,
-  // or the employee's manager is this manager, or the department's manager is this manager.
+  // Filter by Manager: include CLs where this user is the employee's assigned
+  // manager, or is the CL's supervisor.
   if (managerId) {
-    // Some schemas may not have a manager_id on departments; fall back to
-    // checking the header manager or the employee's assigned manager.
-    sql += ` AND (ch.manager_id = ? OR e.manager_id = ? OR e.manager_id = ?)`;
-    params.push(managerId, managerId, managerId);
+    // NOTE: cl_headers.manager_id is not usable here - the DB trigger
+    // trg_cl_headers_bu_manager_from_supervisor overwrites it with supervisor_id
+    // on every update, so it is always a duplicate of ch.supervisor_id. The real
+    // manager is users.manager_id (same source the approval routing uses).
+    sql += ` AND (e.manager_id = ? OR ch.supervisor_id = ?)`;
+    params.push(managerId, managerId);
   }
 
   if (startDate) {
@@ -3047,7 +3068,7 @@ async function exportCL({ startDate, endDate, department, status }) {
     FROM cl_headers ch
     JOIN users e ON ch.employee_id = e.id
     LEFT JOIN users s ON ch.supervisor_id = s.id  
-    LEFT JOIN users m ON ch.manager_id = m.id
+    LEFT JOIN users m ON e.manager_id = m.id
     LEFT JOIN users hr ON ch.hr_id = hr.id
     JOIN departments d ON ch.department_id = d.id
     JOIN positions p ON e.position_id = p.id

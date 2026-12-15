@@ -293,7 +293,8 @@ async function deleteIDP(req, res, next) {
       return res.status(404).json({ message: 'IDP not found.' });
     }
     // Supervisors who own the IDP may delete it even if it's in approval.
-    const isSupervisorOwner = role === 'Supervisor' && Number(idp.header.supervisor_id) === Number(user);
+    const userRoles = Array.isArray(req.user?.roles) && req.user.roles.length ? req.user.roles : [role];
+    const isSupervisorOwner = userRoles.includes('Supervisor') && Number(idp.header.supervisor_id) === Number(user);
     if (!isSupervisorOwner && idp.header.status !== 'DRAFT') {
       console.log(`[IDP DELETE] Cannot delete, status is ${idp.header.status}`);
       return res.status(403).json({ message: 'Only DRAFT IDPs can be deleted.' });

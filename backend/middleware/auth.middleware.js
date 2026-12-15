@@ -2,28 +2,42 @@
 const jwt = require('jsonwebtoken');
 const { db } = require('../config/db');
 
+// Fetch all role NAMES for a user via user_roles -> roles, falling back to the
+// primary `role` column when no rows exist (pre-migration users).
+async function getRolesForUser(userId, primaryRole = null) {
+  try {
+    const [rows] = await db.query(
+      `SELECT r.name AS role
+         FROM user_roles ur
+         JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = ?`,
+      [userId]
+    );
+    let roles = rows.map((r) => r.role);
+    if (roles.length === 0 && primaryRole) roles = [primaryRole];
+    if (primaryRole && !roles.includes(primaryRole)) roles.push(primaryRole);
+    return roles;
+  } catch (err) {
+    console.error('Error fetching user roles:', err);
+    return primaryRole ? [primaryRole] : [];
+  }
+}
+
 // Read JWT and attach req.user
 function requireAuth(req, res, next) {
   try {
     const authHeader = req.headers.authorization || '';
     const [scheme, token] = authHeader.split(' ');
-    console.log('AUTH DEBUG: header:', authHeader);
     if (!token || scheme !== 'Bearer') {
-      console.log('AUTH DEBUG: Missing or invalid scheme/token');
       return res.status(401).json({ message: 'Authentication required' });
     }
-    console.log('AUTH DEBUG: token:', token);
-    console.log('AUTH DEBUG: JWT_SECRET:', process.env.JWT_SECRET);
     let decoded;
     try {
       decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (e) {
-      console.log('AUTH DEBUG: jwt.verify error:', e.message);
       return res.status(401).json({ message: 'Invalid or expired token' });
     }
-    console.log('AUTH DEBUG: decoded:', decoded);
     if (!decoded || !decoded.id) {
-      console.log('AUTH DEBUG: Invalid token payload');
       return res.status(401).json({ message: 'Invalid token payload' });
     }
     req.user = decoded;
@@ -40,21 +54,22 @@ function requireRole(...allowedRoles) {
 
   return (req, res, next) => {
     if (!req.user) {
-      console.log('ROLE DEBUG: No req.user');
       return res.status(401).json({ message: 'Authentication required' });
     }
     // If no specific roles passed, just require authenticated
     if (roles.length === 0) {
       return next();
     }
-    const userRole = req.user.role;
-    console.log('ROLE DEBUG: required:', roles, 'userRole:', userRole);
-    if (!roles.includes(userRole)) {
-      console.log('ROLE DEBUG: Forbidden, insufficient role');
+    // Support multiple roles per user: allow if ANY of the user's roles match.
+    const userRoles = Array.isArray(req.user.roles) && req.user.roles.length
+      ? req.user.roles
+      : [req.user.role];
+    const allowed = userRoles.some((r) => roles.includes(r));
+    if (!allowed) {
       return res.status(403).json({
         message: 'Forbidden: insufficient role',
         requiredRoles: roles,
-        yourRole: userRole,
+        yourRoles: userRoles,
       });
     }
     next();
@@ -76,23 +91,24 @@ async function canApproveCLForEmployee(userId, employeeId) {
       `SELECT role, department_id FROM users WHERE id = ?`,
       [userId]
     );
-    
+
     if (!userRows.length) return false;
-    
+
     const user = userRows[0];
-    
+    const userRoles = await getRolesForUser(userId, user.role);
+
     // Individual assignments take priority
     if (emp.manager_id === userId || emp.am_id === userId || emp.supervisor_id === userId) {
       return true;
     }
-    
-    // Fallback to department-based roles
+
+    // Fallback to department-based roles (any matching role qualifies)
     if (user.department_id === emp.department_id) {
-      return ['Manager', 'AM', 'Supervisor', 'HR'].includes(user.role);
+      return ['Manager', 'AM', 'Supervisor', 'HR'].some((r) => userRoles.includes(r));
     }
-    
+
     // HR can approve any CL
-    return user.role === 'HR';
+    return userRoles.includes('HR');
   } catch (err) {
     console.error('Error checking CL approval permission:', err);
     return false;
@@ -118,19 +134,20 @@ async function canApproveIDPForEmployee(userId, employeeId) {
     if (!userRows.length) return false;
     
     const user = userRows[0];
-    
+    const userRoles = await getRolesForUser(userId, user.role);
+
     // Individual assignments take priority
     if (emp.manager_id === userId || emp.am_id === userId || emp.supervisor_id === userId) {
       return true;
     }
-    
-    // Fallback to department-based roles
+
+    // Fallback to department-based roles (any matching role qualifies)
     if (user.department_id === emp.department_id) {
-      return ['Manager', 'AM', 'Supervisor', 'HR'].includes(user.role);
+      return ['Manager', 'AM', 'Supervisor', 'HR'].some((r) => userRoles.includes(r));
     }
-    
+
     // HR can approve any IDP
-    return user.role === 'HR';
+    return userRoles.includes('HR');
   } catch (err) {
     console.error('Error checking IDP approval permission:', err);
     return false;
@@ -216,7 +233,10 @@ function allowSelfOrRole(...allowedRoles) {
 
     if (roles.length === 0) return next();
 
-    if (roles.includes(req.user.role)) return next();
+    const userRoles = Array.isArray(req.user.roles) && req.user.roles.length
+      ? req.user.roles
+      : [req.user.role];
+    if (userRoles.some((r) => roles.includes(r))) return next();
 
     return res.status(403).json({ message: 'Forbidden: insufficient role' });
   };

@@ -13,7 +13,7 @@ export const ROLE_HIERARCHY = {
 
 // Role-based redirect paths
 export const ROLE_REDIRECTS = {
-  Admin: '/admin',
+  Admin: '/admin/users/create',
   HR: '/hr',
   Manager: '/manager',
   AM: '/am',

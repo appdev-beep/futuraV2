@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../api/client';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import { competencyLabel } from '../../utils/competencyLabel';
 
 function EmployeeReviewCLPage() {
   const { id } = useParams();
@@ -24,12 +25,13 @@ function EmployeeReviewCLPage() {
   useEffect(() => {
     const stored = localStorage.getItem('user');
     if (!stored) {
-      window.location.href = '/login';
+      window.location.href = '/futura/login';
       return;
     }
 
     const parsed = JSON.parse(stored);
-    if (parsed.role !== 'Employee') {
+    const myRoles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : [parsed.role];
+    if (!myRoles.includes('Employee')) {
       window.location.href = '/';
       return;
     }
@@ -59,7 +61,7 @@ function EmployeeReviewCLPage() {
   }, [user, id]);
 
   function goBack() {
-    window.location.href = '/employee';
+    window.location.href = '/futura/employee';
   }
 
   // ==========================
@@ -364,7 +366,7 @@ function EmployeeReviewCLPage() {
                   <tbody className="bg-white">
                     {(items || []).map((it) => (
                       <tr key={it.id} className="border-t border-slate-100">
-                        <td className="px-2 py-1 text-slate-800">{it.competency_name}</td>
+                        <td className="px-2 py-1 text-slate-800">{competencyLabel(it.competency_name, it.competency_area)}</td>
                         <td className="px-2 py-1 text-slate-700">{it.required_level}</td>
                         <td className="px-2 py-1 text-slate-700">{it.assigned_level}</td>
                         <td className="px-2 py-1 text-slate-700">{Number(it.weight || 0).toFixed(2)}</td>

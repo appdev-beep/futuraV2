@@ -40,7 +40,7 @@ function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <BrowserRouter>
+        <BrowserRouter basename="/futura">
           <Routes>
             {/* default → login */}
             <Route path="/" element={<Navigate to="/login" />} />

@@ -22,23 +22,28 @@ async function create(req, res, next) {
       position_id,
       department_id,
       role,
+      roles,
       password,
       supervisor_id,
       manager_id,
-      am_id
+      am_id,
+      review_period_id
     } = req.body;
 
-    const { review_period_id } = req.body;
+    // Accept either a single `role` or a `roles` array.
+    const roleList = Array.isArray(roles) && roles.length
+      ? roles
+      : role ? [role] : [];
 
-    if (!employee_id || !email || !position_id || !department_id || !role || !password) {
+    if (!employee_id || !email || !position_id || !department_id || roleList.length === 0 || !password) {
       return res.status(400).json({
         message:
-          'employee_id, email, position_id, department_id, role, and password are required'
+          'employee_id, email, position_id, department_id, at least one role, and password are required'
       });
     }
 
-    // Validate that Employee role has a supervisor
-    if (role === 'Employee' && !supervisor_id) {
+    // Validate that an Employee-role user has a supervisor assigned.
+    if (roleList.includes('Employee') && !supervisor_id) {
       return res.status(400).json({
         message: 'Employees must have a supervisor assigned'
       });
@@ -50,7 +55,7 @@ async function create(req, res, next) {
       email,
       position_id,
       department_id,
-      role,
+      roles: roleList,
       password,
       supervisor_id: supervisor_id || null,
       manager_id: manager_id || null,
@@ -90,7 +95,7 @@ async function create(req, res, next) {
         supervisorName: lookupData.supervisor_name,
         managerName: lookupData.manager_name,
         amName: lookupData.am_name,
-        role
+        role: (user && user.role) || roleList[0]
       }).catch(err => {
         console.error('Failed to send welcome email:', err);
         // Don't fail the request if email fails
@@ -128,12 +133,17 @@ async function getById(req, res, next) {
       return res.status(401).json({ message: 'Authentication required' });
     }
 
+    // Roles the requester holds (multi-role aware).
+    const requesterRoles = Array.isArray(req.user.roles) && req.user.roles.length
+      ? req.user.roles
+      : [req.user.role];
+
     // Allow access if requesting own profile
     if (String(req.user.id) === String(id)) {
       // Self can access
-    } else if (['Admin', 'HR', 'Manager', 'AM'].includes(req.user.role)) {
+    } else if (requesterRoles.some((r) => ['Admin', 'HR', 'Manager', 'AM'].includes(r))) {
       // Admin, HR, Manager, and AM can access any user's profile
-    } else if (req.user.role === 'Supervisor') {
+    } else if (requesterRoles.includes('Supervisor')) {
       // Supervisor may access only their direct reports
       const user = await getUserById(id);
       if (!user) return res.status(404).json({ message: 'User not found' });
@@ -193,19 +203,27 @@ async function update(req, res, next) {
       position_id,
       department_id,
       role,
+      roles,
       password,
-      supervisor_id
-      , review_period_id
-      } = req.body;
+      supervisor_id,
+      manager_id,
+      am_id,
+      review_period_id
+    } = req.body;
 
-    if (!employee_id || !email || !position_id || !department_id || !role) {
+    // Accept either a single `role` or a `roles` array.
+    const roleList = Array.isArray(roles) && roles.length
+      ? roles
+      : role ? [role] : [];
+
+    if (!employee_id || !email || !position_id || !department_id || roleList.length === 0) {
       return res.status(400).json({
-        message: 'employee_id, email, position_id, department_id, and role are required'
+        message: 'employee_id, email, position_id, department_id, and at least one role are required'
       });
     }
 
-    // Validate that Employee role has a supervisor
-    if (role === 'Employee' && !supervisor_id) {
+    // Validate that an Employee-role user has a supervisor assigned.
+    if (roleList.includes('Employee') && !supervisor_id) {
       return res.status(400).json({
         message: 'Employees must have a supervisor assigned'
       });
@@ -217,9 +235,11 @@ async function update(req, res, next) {
       email,
       position_id,
       department_id,
-      role,
+      roles: roleList,
       password: password || undefined,
       supervisor_id: supervisor_id || null,
+      manager_id: manager_id || null,
+      am_id: am_id || null,
       review_period_id: review_period_id || null
     });
 

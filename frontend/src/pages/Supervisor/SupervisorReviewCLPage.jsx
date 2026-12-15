@@ -6,6 +6,7 @@ import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 import Modal from '../../components/Modal';
 import { displayStatus } from '../../utils/statusHelper';
+import { competencyLabel } from '../../utils/competencyLabel';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 function SupervisorReviewCLPage() {
   const { id } = useParams();
@@ -47,7 +48,8 @@ function SupervisorReviewCLPage() {
     }
 
     const parsed = JSON.parse(stored);
-    if (!['Supervisor', 'Admin'].includes(parsed.role)) {
+    const myRoles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : [parsed.role];
+    if (!myRoles.some((r) => ['Supervisor', 'Admin'].includes(r))) {
       showModal('Access Denied', 'Only Supervisors can view this page.', 'error');
       setTimeout(() => window.location.href = '/', 2000);
       return;
@@ -525,7 +527,7 @@ function SupervisorReviewCLPage() {
                   <tbody className="bg-white">
                 {items.map((item, idx) => (
                   <tr key={item.id} className="border-t border-slate-100">
-                    <td className="px-2 py-1 text-slate-800">{item.competency_name}</td>
+                    <td className="px-2 py-1 text-slate-800">{competencyLabel(item.competency_name, item.competency_area)}</td>
                     <td className="px-2 py-1 text-slate-700">{item.required_level}</td>
                     <td className="px-2 py-1">
                       {status === 'DRAFT' ? (

@@ -2,14 +2,18 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../../api/client';
 import Modal from '../../components/Modal';
+import { useNavigate } from 'react-router-dom';
 
 function HREmployeeManagement() {
+  const navigate = useNavigate(); // ✅ ADD THIS
   const [employeeId, setEmployeeId] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [positionId, setPositionId] = useState('');
-  const [role, setRole] = useState('Employee');
+  // Multiple roles per user (e.g. Supervisor + Employee). `role` is no longer a
+  // single value — a user can hold several access roles at once.
+  const [roles, setRoles] = useState(['Employee']);
   const [password, setPassword] = useState('');
   const [supervisorId, setSupervisorId] = useState('');
   const [managerId, setManagerId] = useState('');
@@ -53,13 +57,14 @@ function HREmployeeManagement() {
   useEffect(() => {
     const userStr = localStorage.getItem('user');
     if (!userStr) {
-      window.location.href = '/login';
+      navigate('/login', { replace: true });
       return;
     }
     const user = JSON.parse(userStr);
-    if (user.role !== 'HR') {
-      showModal('Access Denied', 'Only HR can access this page.', 'error');
-      setTimeout(() => window.location.href = '/', 2000);
+    const myRoles = Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role];
+    if (!myRoles.some((r) => ['HR', 'Admin'].includes(r))) {
+      showModal('Access Denied', 'Only HR or Admin can access this page.', 'error');
+      setTimeout(() => navigate('/', { replace: true }), 2000);
       return;
     }
   }, []);
@@ -141,6 +146,47 @@ function HREmployeeManagement() {
     ? positions.filter((p) => String(p.department_id) === String(departmentId))
     : [];
 
+  // Determine if selected department has an assistant manager role
+  const departmentHasAM = (() => {
+    if (!departmentId || !departments || departments.length === 0) return false;
+    const dep = departments.find(d => String(d.id) === String(departmentId));
+    if (!dep) return false;
+    // Support has_am being boolean or numeric (0/1) or string
+    if (typeof dep.has_am === 'boolean') return dep.has_am;
+    if (typeof dep.has_am === 'number') return dep.has_am === 1;
+    if (typeof dep.has_am === 'string') return ['1','true','yes','y'].includes(dep.has_am.toLowerCase());
+    return false;
+  })();
+
+  // True when the user holds the Employee role (controls the hierarchy fields:
+  // supervisor / manager / AM / review period are only relevant for employees).
+  const isEmployeeRole = roles.includes('Employee');
+
+  // Available roles for assignment.
+  const ROLE_OPTIONS = [
+    { value: 'Employee', label: 'Employee' },
+    { value: 'Supervisor', label: 'Supervisor' },
+    { value: 'AM', label: 'Assistant Manager' },
+    { value: 'Manager', label: 'Manager' },
+    { value: 'HR', label: 'HR' },
+  ];
+
+  // Toggle a role on/off. Always keeps at least one role selected, and clears
+  // the employee-only hierarchy fields when Employee is removed.
+  const toggleRole = (r) => {
+    setRoles((prev) => {
+      const next = prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r];
+      const finalRoles = next.length ? next : ['Employee'];
+      if (!finalRoles.includes('Employee')) {
+        setSupervisorId('');
+        setManagerId('');
+        setAmId('');
+        setReviewPeriodId('');
+      }
+      return finalRoles;
+    });
+  };
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
@@ -153,11 +199,10 @@ function HREmployeeManagement() {
         email,
         position_id: Number(positionId),
         department_id: Number(departmentId),
-        role,
+        roles,
         supervisor_id: supervisorId ? Number(supervisorId) : null,
         manager_id: managerId ? Number(managerId) : null,
-        am_id: amId ? Number(amId) : null
-        ,
+        am_id: amId ? Number(amId) : null,
         review_period_id: reviewPeriodId ? Number(reviewPeriodId) : null
       };
 
@@ -199,7 +244,7 @@ function HREmployeeManagement() {
       setEmail('');
       setDepartmentId('');
       setPositionId('');
-      setRole('Employee');
+      setRoles(['Employee']);
       setPassword('');
       setSupervisorId('');
       setManagerId('');
@@ -223,7 +268,7 @@ function HREmployeeManagement() {
     setEmail(user.email);
     setDepartmentId(String(user.department_id));
     setPositionId(String(user.position_id));
-    setRole(user.role);
+    setRoles(Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role]);
     setSupervisorId(user.supervisor_id ? String(user.supervisor_id) : '');
     setManagerId(user.manager_id ? String(user.manager_id) : '');
     setAmId(user.am_id ? String(user.am_id) : '');
@@ -233,6 +278,12 @@ function HREmployeeManagement() {
     // Load department users when editing
     if (user.department_id) {
       loadDepartmentUsers(user.department_id);
+    }
+
+    // If the selected department does not have an assistant manager, clear amId
+    const dep = departments.find(d => d.id === user.department_id || String(d.id) === String(user.department_id));
+    if (dep && (dep.has_am === false || dep.has_am === 0 || String(dep.has_am).toLowerCase() === '0' || String(dep.has_am).toLowerCase() === 'false')) {
+      setAmId('');
     }
     
     setActiveView('form'); // Switch to form view
@@ -246,7 +297,7 @@ function HREmployeeManagement() {
     setEmail('');
     setDepartmentId('');
     setPositionId('');
-    setRole('Employee');
+    setRoles(['Employee']);
     setPassword('');
     setSupervisorId('');
     setManagerId('');
@@ -310,7 +361,7 @@ function HREmployeeManagement() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-4">
             <button
-              onClick={() => window.location.href = '/hr'}
+              onClick={() => navigate('/hr')}
               className="flex items-center gap-2 px-4 py-2 rounded bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -548,15 +599,19 @@ function HREmployeeManagement() {
                                   <div className="text-sm text-gray-900">{user.position_title || user.position_id || 'N/A'}</div>
                                 </td>
                                 <td className="px-4 py-4">
-                                  <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
-                                    user.role === 'Manager' ? 'bg-purple-100 text-purple-800' :
-                                    user.role === 'AM' ? 'bg-blue-100 text-blue-800' :
-                                    user.role === 'Supervisor' ? 'bg-green-100 text-green-800' :
-                                    user.role === 'HR' ? 'bg-red-100 text-red-800' :
-                                    'bg-gray-100 text-gray-800'
-                                  }`}>
-                                    {user.role}
-                                  </span>
+                                  <div className="flex flex-wrap gap-1">
+                                    {(Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role]).map((r) => (
+                                      <span key={r} className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
+                                        r === 'Manager' ? 'bg-purple-100 text-purple-800' :
+                                        r === 'AM' ? 'bg-blue-100 text-blue-800' :
+                                        r === 'Supervisor' ? 'bg-green-100 text-green-800' :
+                                        r === 'HR' ? 'bg-red-100 text-red-800' :
+                                        'bg-gray-100 text-gray-800'
+                                      }`}>
+                                        {r}
+                                      </span>
+                                    ))}
+                                  </div>
                                 </td>
                                 <td className="px-4 py-4">
                                   <div className="text-sm space-y-1">
@@ -741,108 +796,130 @@ function HREmployeeManagement() {
 
                 <div className="space-y-2">
                   <label className="block text-sm font-semibold text-gray-700">
-                    Role
+                    Roles
                   </label>
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    required
-                    className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
-                  >
-                    <option value="Employee">Employee</option>
-                    <option value="Supervisor">Supervisor</option>
-                    <option value="AM">Assistant Manager</option>
-                    <option value="Manager">Manager</option>
-                    <option value="HR">HR</option>
-                  </select>
+                  <p className="text-xs text-gray-500">
+                    Select one or more roles. A user can be both a Supervisor
+                    (who creates requests) and an Employee (the subject of a request).
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 rounded-md border border-gray-300 p-3">
+                    {ROLE_OPTIONS.map((opt) => (
+                      <label
+                        key={opt.value}
+                        className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={roles.includes(opt.value)}
+                          onChange={() => toggleRole(opt.value)}
+                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        {opt.label}
+                      </label>
+                    ))}
+                  </div>
+                  {roles.length === 0 && (
+                    <p className="text-xs text-red-500">At least one role is required.</p>
+                  )}
                 </div>
 
-                <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-700">
-                    Supervisor
-                  </label>
-                  <select
-                    value={supervisorId}
-                    onChange={(e) => setSupervisorId(e.target.value)}
-                    required={role === 'Employee'}
-                    disabled={!departmentId}
-                    className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
-                  >
-                    <option value="">
-                      {departmentId
-                        ? '-- Select Supervisor --'
-                        : 'Select department first'}
-                    </option>
-                    {supervisors.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.email})
+                {isEmployeeRole && (
+                  <div className="space-y-2">
+                    <label className="block text-sm font-semibold text-gray-700">
+                      Supervisor
+                    </label>
+                    <select
+                      value={supervisorId}
+                      onChange={(e) => setSupervisorId(e.target.value)}
+                      required={isEmployeeRole}
+                      disabled={!departmentId}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
+                    >
+                      <option value="">
+                        {departmentId
+                          ? '-- Select Supervisor --'
+                          : 'Select department first'}
                       </option>
-                    ))}
-                  </select>
-                </div>
+                      {supervisors.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-                <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-700">
-                    Manager
-                  </label>
-                  <select
-                    value={managerId}
-                    onChange={(e) => setManagerId(e.target.value)}
-                    disabled={!departmentId}
-                    className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
-                  >
-                    <option value="">
-                      {departmentId
-                        ? '-- Select Manager (Optional) --'
-                        : 'Select department first'}
-                    </option>
-                    {managers.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} ({m.email})
+                {isEmployeeRole && (
+                  <div className="space-y-2">
+                    <label className="block text-sm font-semibold text-gray-700">
+                      Manager
+                    </label>
+                    <select
+                      value={managerId}
+                      onChange={(e) => setManagerId(e.target.value)}
+                      required={isEmployeeRole}
+                      disabled={!departmentId}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
+                    >
+                      <option value="">
+                        {departmentId
+                          ? '-- Select Manager --'
+                          : 'Select department first'}
                       </option>
-                    ))}
-                  </select>
-                </div>
+                      {managers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-                <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-700">
-                    Assistant Manager
-                  </label>
-                  <select
-                    value={amId}
-                    onChange={(e) => setAmId(e.target.value)}
-                    disabled={!departmentId}
-                    className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
-                  >
-                    <option value="">
-                      {departmentId
-                        ? '-- Select Assistant Manager (Optional) --'
-                        : 'Select department first'}
-                    </option>
-                    {ams.map((am) => (
-                      <option key={am.id} value={am.id}>
-                        {am.name} ({am.email})
+                {isEmployeeRole && departmentHasAM && (
+                  <div className="space-y-2">
+                    <label className="block text-sm font-semibold text-gray-700">
+                      Assistant Manager
+                    </label>
+                    <select
+                      value={amId}
+                      onChange={(e) => setAmId(e.target.value)}
+                      required={isEmployeeRole}
+                      disabled={!departmentId}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
+                    >
+                      <option value="">
+                        {departmentId
+                          ? '-- Select Assistant Manager --'
+                          : 'Select department first'}
                       </option>
-                    ))}
-                  </select>
-                </div>
+                      {ams.map((am) => (
+                        <option key={am.id} value={am.id}>
+                          {am.name} ({am.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <label className="block text-sm font-semibold text-gray-700">
                     Review Period / Cycle
                   </label>
-                  <select
-                    value={reviewPeriodId}
-                    onChange={(e) => setReviewPeriodId(e.target.value)}
-                    className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
-                  >
-                    <option value="">-- Select Review Period --</option>
-                    {reviewPeriods.map((rp) => (
-                      <option key={rp.id} value={rp.id}>
-                        {rp.name}
-                      </option>
-                    ))}
-                  </select>
+                  {isEmployeeRole && (
+                    <select
+                      value={reviewPeriodId}
+                      onChange={(e) => setReviewPeriodId(e.target.value)}
+                      required={isEmployeeRole}
+                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                    >
+                      <option value="">-- Select Review Period --</option>
+                      {reviewPeriods.map((rp) => (
+                        <option key={rp.id} value={rp.id}>
+                          {rp.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div className="space-y-2 md:col-span-2">

@@ -9,9 +9,18 @@ function AdminPage() {
   const [email, setEmail] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [positionId, setPositionId] = useState('');
-  const [role, setRole] = useState('Employee');
+  // Multiple roles per user (e.g. Supervisor + Employee).
+  const [roles, setRoles] = useState(['Employee']);
   const [password, setPassword] = useState('');
   const [supervisorId, setSupervisorId] = useState('');
+
+  const ROLE_OPTIONS = [
+    { value: 'Employee', label: 'Employee' },
+    { value: 'Supervisor', label: 'Supervisor' },
+    { value: 'AM', label: 'Assistant Manager' },
+    { value: 'Manager', label: 'Manager' },
+    { value: 'HR', label: 'HR' },
+  ];
 
   const [departments, setDepartments] = useState([]);
   const [positions, setPositions] = useState([]);
@@ -45,8 +54,9 @@ function AdminPage() {
       return;
     }
     const user = JSON.parse(userStr);
-    if (user.role !== 'HR') {
-      showModal('Access Denied', 'Only HR can access this page.', 'error');
+    const myRoles = Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role];
+    if (!myRoles.some((r) => ['HR', 'Admin'].includes(r))) {
+      showModal('Access Denied', 'Only HR or Admin can access this page.', 'error');
       setTimeout(() => window.location.href = '/', 2000);
       return;
     }
@@ -77,7 +87,10 @@ function AdminPage() {
         ]);
         setDepartments(deps);
         setPositions(pos);
-        setSupervisors(allUsers.filter(u => u.role === 'Supervisor'));
+        setSupervisors(allUsers.filter(u => {
+          const rs = Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role];
+          return rs.includes('Supervisor');
+        }));
       } catch (err) {
         console.error(err);
         setError('Failed to load lookups. Check your backend /lookup routes.');
@@ -112,6 +125,21 @@ function AdminPage() {
     window.location.href = '/login';
   }
 
+  // True when the user holds the Employee role (controls the supervisor field).
+  const isEmployeeRole = roles.includes('Employee');
+
+  // Toggle a role on/off; always keep at least one role selected.
+  const toggleRole = (r) => {
+    setRoles((prev) => {
+      const next = prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r];
+      const finalRoles = next.length ? next : ['Employee'];
+      if (!finalRoles.includes('Employee')) {
+        setSupervisorId('');
+      }
+      return finalRoles;
+    });
+  };
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
@@ -124,7 +152,7 @@ function AdminPage() {
         email,
         position_id: Number(positionId),
         department_id: Number(departmentId),
-        role,
+        roles,
         supervisor_id: supervisorId ? Number(supervisorId) : null
       };
 
@@ -166,7 +194,7 @@ function AdminPage() {
       setEmail('');
       setDepartmentId('');
       setPositionId('');
-      setRole('Employee');
+      setRoles(['Employee']);
       setPassword('');
       setSupervisorId('');
 
@@ -186,7 +214,7 @@ function AdminPage() {
     setEmail(user.email);
     setDepartmentId(String(user.department_id));
     setPositionId(String(user.position_id));
-    setRole(user.role);
+    setRoles(Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role]);
     setSupervisorId(user.supervisor_id ? String(user.supervisor_id) : '');
     setPassword('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -199,7 +227,7 @@ function AdminPage() {
     setEmail('');
     setDepartmentId('');
     setPositionId('');
-    setRole('Employee');
+    setRoles(['Employee']);
     setPassword('');
     setSupervisorId('');
   }
@@ -354,23 +382,31 @@ function AdminPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700">
-                Role
+                Roles
               </label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                required
-                className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              >
-                <option value="Employee">Employee</option>
-                <option value="Supervisor">Supervisor</option>
-                <option value="AM">Assistant Manager</option>
-                <option value="Manager">Manager</option>
-                <option value="HR">HR</option>
-              </select>
+              <p className="text-xs text-gray-500 mb-1">
+                Select one or more. A user can be both a Supervisor (creates
+                requests) and an Employee (subject of a request).
+              </p>
+              <div className="grid grid-cols-2 gap-2 rounded-md border border-gray-300 p-3">
+                {ROLE_OPTIONS.map((opt) => (
+                  <label
+                    key={opt.value}
+                    className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={roles.includes(opt.value)}
+                      onChange={() => toggleRole(opt.value)}
+                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
             </div>
 
-            {role === 'Employee' && (
+            {isEmployeeRole && (
               <div>
                 <label className="block text-sm font-medium text-gray-700">
                   Supervisor
@@ -378,7 +414,7 @@ function AdminPage() {
                 <select
                   value={supervisorId}
                   onChange={(e) => setSupervisorId(e.target.value)}
-                  required={role === 'Employee'}
+                  required={isEmployeeRole}
                   disabled={!departmentId}
                   className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-gray-100"
                 >
@@ -473,7 +509,9 @@ function AdminPage() {
                       <td className="px-3 py-2">
                         {u.position_title || u.position_id}
                       </td>
-                      <td className="px-3 py-2">{u.role}</td>
+                      <td className="px-3 py-2">
+                        {(Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role]).join(', ')}
+                      </td>
                       <td className="px-3 py-2">
                         {u.role === 'Employee' && (!u.supervisor_name && !u.supervisor_id) ? (
                           <span className="text-red-600 font-medium">⚠ Missing</span>

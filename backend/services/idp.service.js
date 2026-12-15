@@ -796,7 +796,7 @@ async function update(id, payload, actorId = null, actorRole = null) {
         const amId = empRows[0]?.am_id || null;
 
         // HR
-        const [hrRows] = await db.query("SELECT id FROM users WHERE role = 'HR' LIMIT 1");
+        const [hrRows] = await db.query("SELECT id FROM users WHERE (role = 'HR' OR id IN (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'HR')) LIMIT 1");
         const hrId = hrRows[0]?.id || null;
 
         // Determine action type for logging
@@ -1061,7 +1061,7 @@ async function submit(id) {
     if (shouldNotify) {
       if (String(nextStatus).toUpperCase() === 'PENDING_HR') {
         try {
-          const [hrRows] = await db.query("SELECT id FROM users WHERE role = 'HR' LIMIT 1");
+          const [hrRows] = await db.query("SELECT id FROM users WHERE (role = 'HR' OR id IN (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'HR')) LIMIT 1");
           approverId = hrRows[0]?.id || null;
         } catch (e) {
           approverId = null;
@@ -1233,7 +1233,7 @@ async function submit(id) {
           await createNotification({ recipient_id: amId, message: `IDP #${id} for ${employeeName} has been submitted by ${supervisorName}.`, module: 'IDP' }).catch(() => {});
         }
         try {
-          const [hrRowsAll] = await db.query("SELECT id FROM users WHERE role = 'HR' LIMIT 1");
+          const [hrRowsAll] = await db.query("SELECT id FROM users WHERE (role = 'HR' OR id IN (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'HR')) LIMIT 1");
           const hrIdAll = hrRowsAll[0]?.id || null;
           if (hrIdAll) {
             await createNotification({ recipient_id: hrIdAll, message: `IDP #${id} for ${employeeName} has been submitted by ${supervisorName}.`, module: 'IDP' }).catch(() => {});
@@ -1399,7 +1399,7 @@ async function employeeApprove(idpId, employeeId) {
       }
       // Notify HR that the IDP is now pending HR review/approval
       try {
-        const [hrRows] = await db.query(`SELECT id FROM users WHERE role = 'HR' LIMIT 1`);
+        const [hrRows] = await db.query(`SELECT id FROM users WHERE (role = 'HR' OR id IN (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'HR')) LIMIT 1`);
         if (hrRows && hrRows.length > 0) {
           await createNotification({
             recipient_id: hrRows[0].id,
@@ -1923,7 +1923,7 @@ async function resubmitToHR(id) {
     const supervisorName = supRows[0]?.name || 'Supervisor';
     
     // Notify HR
-    const [hrRows] = await db.query("SELECT id FROM users WHERE role = 'HR' LIMIT 1");
+    const [hrRows] = await db.query("SELECT id FROM users WHERE (role = 'HR' OR id IN (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'HR')) LIMIT 1");
     const hrId = hrRows[0]?.id || null;
     if (hrId) {
       await createNotification({
@@ -3133,13 +3133,13 @@ async function createWithItems(payload) {
     let amId = null, managerId = null;
     if (hasAM) {
       const [amRows] = await conn.query(
-        `SELECT id FROM users WHERE department_id = ? AND role = 'AM' LIMIT 1`,
+        `SELECT id FROM users WHERE department_id = ? AND (role = 'AM' OR id IN (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'AM')) LIMIT 1`,
         [departmentId]
       );
       amId = amRows[0]?.id || null;
     }
     const [managerRows] = await conn.query(
-      `SELECT id FROM users WHERE department_id = ? AND role = 'Manager' LIMIT 1`,
+      `SELECT id FROM users WHERE department_id = ? AND (role = 'Manager' OR id IN (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'Manager')) LIMIT 1`,
       [departmentId]
     );
     managerId = managerRows[0]?.id || null;

@@ -21,7 +21,8 @@ function StartIDPPage() {
     }
 
     const parsed = JSON.parse(stored);
-    if (!supervisorRoles.includes(parsed.role)) {
+    const myRoles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : [parsed.role];
+    if (!myRoles.some((r) => supervisorRoles.includes(r))) {
       window.location.href = '/';
       return;
     }

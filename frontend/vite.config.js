@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   
   return {
+    base: '/futura/', //new line added
     plugins: [react(), tailwindcss()],
     server: {
       port: Number(env.VITE_PORT) || 6969,

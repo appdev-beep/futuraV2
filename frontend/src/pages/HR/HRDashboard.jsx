@@ -2,7 +2,9 @@
 import { useEffect, useState, useMemo } from 'react';
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
 import { apiRequest } from '../../api/client';
+import { RoleSwitcher } from '../../components';
 import {
   BellIcon,
   ArrowRightOnRectangleIcon,
@@ -33,12 +35,16 @@ function HRDashboard() {
   const [user] = useState(initialUser);
   const navigate = useNavigate();
   const location = useLocation();
+  const { logout } = useAuth();
   
   useEffect(() => {
     if (!user) {
       window.location.assign('/login');
-    } else if (user.role !== 'HR') {
-      window.location.assign('/');
+    } else {
+      const myRoles = Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role];
+      if (!myRoles.includes('HR')) {
+        window.location.assign('/');
+      }
     }
   }, [user]);
 
@@ -130,6 +136,32 @@ function HRDashboard() {
     open: false,
     notification: null,
   });
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [department, setDepartment] = useState(null);
+  const [position, setPosition] = useState(null);
+
+  useEffect(() => {
+    if (!user) return;
+    async function fetchDeptPos() {
+      try {
+        const departments = await apiRequest('/api/lookup/departments', { method: 'GET' });
+        const dept = (departments || []).find(d => d.id === user.department_id);
+        setDepartment(dept || null);
+      } catch {
+        setDepartment(null);
+      }
+
+      try {
+        const positions = await apiRequest('/api/lookup/positions', { method: 'GET' });
+        const pos = (positions || []).find(p => p.id === user.position_id);
+        setPosition(pos || null);
+      } catch {
+        setPosition(null);
+      }
+    }
+
+    fetchDeptPos();
+  }, [user]);
 
   const [clDetailsModal, setClDetailsModal] = useState({
     open: false,
@@ -275,19 +307,16 @@ function HRDashboard() {
     if (fn) await fn();
   }
 
-  function logout() {
-    openModal({
-      title: 'Confirm Logout',
-      message: 'Are you sure you want to logout? Any unsaved changes will be lost.',
-      showCancel: true,
-      confirmText: 'Logout',
-      cancelText: 'Cancel',
-      onConfirm: () => {
-        localStorage.clear();
-        window.location.href = '/login';
-      },
-    });
-  }
+  function handleLogout() {
+  openModal({
+    title: 'Confirm Logout',
+    message: 'Are you sure you want to logout?',
+    showCancel: true,
+    confirmText: 'Logout',
+    cancelText: 'Cancel',
+    onConfirm: () => logout(navigate),
+  });
+}
 
   async function handleNotificationClick(n) {
     // Mark notification as read
@@ -800,13 +829,12 @@ function HRDashboard() {
           </div>
         </div>
 
-        <nav className="p-4 space-y-4 overflow-y-auto max-h-[calc(100vh-8rem)] list-none" style={{scrollbarWidth: 'none', msOverflowStyle: 'none', listStyle: 'none', paddingLeft: 0}}>
+        <nav className="p-4 space-y-4 overflow-y-auto max-h-[calc(100vh-8rem)]" style={{scrollbarWidth: 'none', msOverflowStyle: 'none'}}>
           {/* Employee Management (moved to header) */}
 
           {/* Competency Leveling */}
           <div className="space-y-1">
             <button
-              id="hr-comp-btn"
               onClick={() => { setActiveModule('CL'); setActiveSection('ALL'); }}
               className="w-full flex items-center gap-3 px-3 py-2 rounded
                          text-blue-100 hover:bg-blue-800 transition"
@@ -1071,14 +1099,6 @@ function HRDashboard() {
       </aside>
 
       {/* MAIN CONTENT */}
-      {/* Ensure any decorative pseudo-element dot is hidden for the HR sidebar buttons so the explicit SVG icon shows */}
-      <style>{`
-        /* Hide any decorative markers or pseudo-elements inside the HR sidebar nav */
-        nav.p-4, nav.p-4 * { list-style: none !important; }
-        nav.p-4::before, nav.p-4 *::before, nav.p-4::marker, nav.p-4 *::marker { display: none !important; content: none !important; }
-        /* Keep the specific button safe as well */
-        #hr-comp-btn::before, #hr-comp-btn::marker { display: none !important; content: none !important; }
-      `}</style>
       <main className="flex-1 overflow-y-auto p-8">
         <header className="flex items-center justify-between mb-6">
           <div>
@@ -1123,18 +1143,30 @@ function HRDashboard() {
               Export CSV
             </button>
             
-            <div className="text-right">
-              <p className="text-sm font-semibold text-gray-800">{user.name}</p>
-              <p className="text-xs text-gray-500">{user.role}</p>
+            <div className="flex items-center gap-3">
+              <RoleSwitcher />
+              <button
+                onClick={() => setProfileModalOpen(true)}
+                className="flex items-center gap-3 p-1 rounded hover:bg-gray-50 focus:outline-none"
+                title="View profile"
+              >
+                <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center text-blue-700">
+                  <UserIcon className="w-4 h-4" />
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-gray-800">{user.name}</p>
+                  <p className="text-xs text-gray-500">{user.role}</p>
+                </div>
+              </button>
+
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2 px-3 py-2 rounded bg-red-600 text-white text-sm hover:bg-red-700 transition"
+              >
+                <ArrowRightOnRectangleIcon className="w-4 h-4" />
+                <span>Sign out</span>
+              </button>
             </div>
-            <button
-              onClick={logout}
-              className="flex items-center gap-2 px-3 py-2 rounded bg-red-600 text-white
-                         text-sm hover:bg-red-700 transition"
-            >
-              <ArrowRightOnRectangleIcon className="w-4 h-4" />
-              <span>Sign out</span>
-            </button>
           </div>
         </header>
 
@@ -1759,6 +1791,14 @@ function HRDashboard() {
         onClose={closeNotificationModal}
       />
 
+      <ProfileModal
+        open={profileModalOpen}
+        user={user}
+        department={department}
+        position={position}
+        onClose={() => setProfileModalOpen(false)}
+      />
+
       <FullRecentActionsModal
         open={showFullRecentActions}
         recentActions={recentActions}
@@ -2032,7 +2072,7 @@ function HRDashboard() {
                                 <td className="px-4 py-3 text-center">
                                   {item.pdf_path ? (
                                     <a
-                                      href={`${import.meta.env.VITE_API_BASE_URL}${item.pdf_path}`}
+                                      href={`${import.meta.env.VITE_API_BASE_URL}/${String(item.pdf_path).replace(/\\/g, '/').replace(/^\/+/, '')}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="text-blue-600 hover:text-blue-800 underline text-xs"
@@ -2101,7 +2141,7 @@ function HRDashboard() {
                 <button
                   onClick={() => {
                     closeCLDetailsModal();
-                    goTo(`/cl/hr/review/${clDetailsModal.details.id}`);
+                    goTo(`/futura/cl/hr/review/${clDetailsModal.details.id}`);
                   }}
                   className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 transition"
                 >
@@ -2230,7 +2270,7 @@ function IDPTable({ data, goTo }) {
                 <Td>
                   <div className="flex gap-2 flex-wrap">
                     <button
-                      onClick={(e) => { e.stopPropagation(); goTo(`/hr/idp/${item.id}?viewOnly=true`); }}
+                      onClick={(e) => { e.stopPropagation(); goTo(`/futura/hr/idp/${item.id}?viewOnly=true`); }}
                       className="px-3 py-1 rounded text-white text-xs bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800"
                     >
                       View
@@ -2610,6 +2650,126 @@ function FullRecentActionsModal({ open, recentActions, onClose }) {
               )}
             </div>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProfileModal({ open, user, department, position, onClose }) {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  if (!open || !user) return null;
+
+  async function handleChangePassword(e) {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setError('Please fill all fields');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('New password and confirmation do not match');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await apiRequest('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
+      setSuccess('Password changed successfully');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      setError(err.message || 'Failed to change password');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+      <div className="bg-white rounded-lg shadow-lg max-w-md w-full mx-4">
+        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-800">Profile</h3>
+            <p className="text-sm text-gray-500">HR information</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">✕</button>
+        </div>
+
+        <div className="px-6 py-4 space-y-4">
+          <div>
+            <p className="text-sm font-semibold text-gray-500">Name</p>
+            <p className="text-sm text-gray-800">{user.name}</p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-500">Employee ID</p>
+            <p className="text-sm text-gray-800">{user.employee_id || user.employee_code || '-'}</p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-500">Email</p>
+            <p className="text-sm text-gray-800">{user.email || user.username || '-'}</p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-500">Department</p>
+            <p className="text-sm text-gray-800">{department?.name || user.department_name || user.department || '-'}</p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-500">Position</p>
+            <p className="text-sm text-gray-800">{position?.title || user.position_title || user.position || '-'}</p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-500">Role</p>
+            <p className="text-sm text-gray-800">{user.role}</p>
+          </div>
+
+          <form onSubmit={handleChangePassword} className="mt-2">
+            <h4 className="text-sm font-semibold text-gray-700 mb-2">Change Password</h4>
+            {error && <div className="text-sm text-red-600 mb-2">{error}</div>}
+            {success && <div className="text-sm text-green-600 mb-2">{success}</div>}
+
+            <div className="space-y-2">
+              <input
+                type="password"
+                placeholder="Current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+              />
+              <input
+                type="password"
+                placeholder="New password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+              />
+              <input
+                type="password"
+                placeholder="Confirm new password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+              />
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded border border-gray-300 text-gray-700 hover:bg-gray-100">Close</button>
+              <button type="submit" disabled={loading} className={`px-4 py-2 text-sm rounded text-white ${loading ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                {loading ? 'Saving...' : 'Change Password'}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </div>

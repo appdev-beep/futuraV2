@@ -25,6 +25,7 @@ import '../../index.css';
 import '../../App.css';
 import SupervisorCL from './SupervisorCL';
 import SupervisorIDP from './SupervisorIDP';
+import { RoleSwitcher } from '../../components';
 
 const SCORING_GUIDE = [
   { score: 5, description: 'Exceptional & Completed: Exceeded expectations, demonstrated mastery beyond the target level. Project/activity is completed, and impact is notable.', status: 'Completed & Exceeded Competency' },
@@ -335,12 +336,13 @@ function SupervisorDashboard() {
     const supervisorRoles = ['Supervisor', 'AM', 'Manager', 'HR'];
     const stored = localStorage.getItem('user');
     if (!stored) {
-      window.location.href = '/login';
+      window.location.href = '/futura/login';
       return;
     }
 
     const parsed = JSON.parse(stored);
-    if (!supervisorRoles.includes(parsed.role)) {
+    const myRoles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : [parsed.role];
+    if (!myRoles.some((r) => supervisorRoles.includes(r))) {
       window.location.href = '/';
       return;
     }
@@ -487,7 +489,7 @@ function SupervisorDashboard() {
       cancelText: 'Cancel',
       onConfirm: () => {
         localStorage.clear();
-        window.location.href = '/login';
+        window.location.href = '/futura/login';
       },
     });
   }
@@ -604,7 +606,7 @@ function SupervisorDashboard() {
     const token = localStorage.getItem('token');
     if (!token) {
       // No auth token — force login before navigating
-      window.location.href = '/login';
+      window.location.href = '/futura/login';
       return;
     }
 
@@ -622,7 +624,7 @@ function SupervisorDashboard() {
         // Clear stored auth and force login
         localStorage.removeItem('token');
         localStorage.removeItem('user');
-        window.location.href = '/login';
+        window.location.href = '/futura/login';
         return;
       }
       // For other errors, continue to navigate to the URL — it may still work client-side
@@ -1244,6 +1246,7 @@ function SupervisorDashboard() {
 
             {/* User info and logout */}
             <div className="flex items-center gap-4">
+              <RoleSwitcher />
               <button
                 onClick={() => setProfileModalOpen(true)}
                 className="flex items-center gap-3 p-1 rounded hover:bg-gray-50 focus:outline-none"

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, Fragment } from 'react';
 import { apiRequest } from '../../api/client';
 import { displayStatus } from '../../utils/statusHelper';
+import { RoleSwitcher } from '../../components';
 import {
   ClipboardDocumentCheckIcon,
   CheckCircleIcon,
@@ -197,18 +198,20 @@ function ManagerDashboard({ isAMDashboard = false } = {}) {
   useEffect(() => {
     const stored = localStorage.getItem('user');
     if (!stored) {
-      window.location.href = '/login';
+      window.location.href = '/futura/login';
       return;
     }
 
     const parsed = JSON.parse(stored);
+    // Multi-role aware: check every role the user holds, not just the primary.
+    const myRoles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : [parsed.role];
     if (isAMDashboard) {
-      if (parsed.role !== 'AM') {
+      if (!myRoles.includes('AM')) {
         window.location.href = '/';
         return;
       }
     } else {
-      if (!MANAGER_ROLES.includes(parsed.role)) {
+      if (!myRoles.some((r) => MANAGER_ROLES.includes(r))) {
         window.location.href = '/';
         return;
       }
@@ -219,7 +222,7 @@ function ManagerDashboard({ isAMDashboard = false } = {}) {
 
   // Helper: open IDP view in full page (using CreateIDPPage with viewOnly mode)
   function openIdpView(idp) {
-    const path = isAMDashboard ? `/am/idp/${idp.id}` : `/manager/idp/${idp.id}`;
+    const path = isAMDashboard ? `/futura/am/idp/${idp.id}` : `/futura/manager/idp/${idp.id}`;
     window.location.href = `${path}?viewOnly=true`;
   }
 
@@ -325,11 +328,17 @@ function ManagerDashboard({ isAMDashboard = false } = {}) {
           ]);
         }
 
+        // Compute summary counts from fetched lists as a reliable fallback
+        const computedPending = (clPending || []).length;
+        const computedApproved = (clAll || []).filter(i => i.manager_decision === 'APPROVED').length;
+        const computedReturned = (clAll || []).filter(i => i.manager_decision === 'RETURNED').length;
+        const computedInProgress = (clAll || []).filter(i => !i.manager_decision || i.manager_decision === 'PENDING').length;
+
         setSummary({
-          clPending: clSummary.clPending || 0,
-          clInProgress: clSummary.clInProgress || 0,
-          clApproved: clSummary.clApproved || 0,
-          clReturned: clSummary.clReturned || 0,
+          clPending: typeof clSummary?.clPending === 'number' ? clSummary.clPending : computedPending,
+          clInProgress: typeof clSummary?.clInProgress === 'number' ? clSummary.clInProgress : computedInProgress,
+          clApproved: typeof clSummary?.clApproved === 'number' ? clSummary.clApproved : computedApproved,
+          clReturned: typeof clSummary?.clReturned === 'number' ? clSummary.clReturned : computedReturned,
         });
 
         setPendingCL(clPending || []);
@@ -342,7 +351,8 @@ function ManagerDashboard({ isAMDashboard = false } = {}) {
           const allUsers = await apiRequest('/api/users');
           // Get supervisors in the department
           const deptSupervisors = (allUsers || []).filter(
-            u => u.department_id === user.department_id && u.role === 'Supervisor'
+            u => u.department_id === user.department_id &&
+                 (Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role]).includes('Supervisor')
           );
           setSupervisors(deptSupervisors);
 
@@ -351,14 +361,16 @@ function ManagerDashboard({ isAMDashboard = false } = {}) {
             deptEmployees = (allUsers || []).filter(u => String(u.am_id) === String(user.id));
             if (!deptEmployees || deptEmployees.length === 0) {
               deptEmployees = (allUsers || []).filter(
-                u => u.department_id === user.department_id && u.role === 'Employee'
+                u => u.department_id === user.department_id &&
+                     (Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role]).includes('Employee')
               );
             }
           } else {
             deptEmployees = (allUsers || []).filter(u => String(u.manager_id) === String(user.id));
             if (!deptEmployees || deptEmployees.length === 0) {
               deptEmployees = (allUsers || []).filter(
-                u => u.department_id === user.department_id && u.role === 'Employee'
+                u => u.department_id === user.department_id &&
+                     (Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role]).includes('Employee')
               );
             }
           }
@@ -483,14 +495,14 @@ function ManagerDashboard({ isAMDashboard = false } = {}) {
   // ==========================
   function logout() {
     localStorage.clear();
-    window.location.href = '/login';
+    window.location.href = '/futura/login';
   }
 
   function goTo(url) {
     // For AM dashboard, rewrite review links to AM review page
-    if (isAMDashboard && url.startsWith('/cl/submissions/')) {
+    if (isAMDashboard && url.startsWith('/futura/cl/submissions/')) {
       const id = url.split('/').pop();
-      url = `/cl/am/review/${id}`;
+      url = `/futura/cl/am/review/${id}`;
     }
     const currentPath = window.location.pathname;
     const targetPath = url.split('?')[0];
@@ -881,6 +893,15 @@ function ManagerDashboard({ isAMDashboard = false } = {}) {
       all: Object.values(filteredIDPsByStatus).reduce((sum, arr) => sum + (arr ? arr.length : 0), 0),
     };
   }, [filteredIDPsByStatus]);
+
+  // IDP summary derived from idpSectionCounts
+  const idpSummary = useMemo(() => {
+    return {
+      pending: isAMDashboard ? (idpSectionCounts.pending_am || 0) : (idpSectionCounts.pending_manager || 0),
+      returned: 0,
+      approved: idpSectionCounts.approved || 0,
+    };
+  }, [idpSectionCounts, isAMDashboard]);
 
   const filteredPendingIDPs = useMemo(() => {
     let results = (pendingIDPs || []).slice();
@@ -1309,6 +1330,8 @@ function ManagerDashboard({ isAMDashboard = false } = {}) {
                 </button>
             </div>
 
+            <RoleSwitcher className="mr-2" />
+
             <button
               onClick={() => setProfileModalOpen(true)}
               className="flex items-center gap-3 p-1 rounded hover:bg-gray-50 focus:outline-none"
@@ -1373,8 +1396,8 @@ function ManagerDashboard({ isAMDashboard = false } = {}) {
         {activeSection !== 'employees' && (
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
             <SummaryCard
-              label={isAMDashboard ? "For Approval by Assistant Manager" : "For Approval by Manager"}
-              value={summary.clPending}
+                label={isAMDashboard ? "For Approval by Assistant Manager" : "For Approval by Manager"}
+                value={(idpSectionCounts && (idpSectionCounts.all || 0) > 0) ? idpSummary.pending : summary.clPending}
               gradientClass="from-yellow-400 to-orange-500"
             />
             <SummaryCard
@@ -1916,7 +1939,7 @@ function PendingTable({ data, goTo, isAMDashboard }) {
 
               <Td>
                 <button
-                  onClick={() => goTo(`/cl/submissions/${item.id}`)}
+                  onClick={() => goTo(`/futura/cl/submissions/${item.id}`)}
                   className="px-3 py-1 rounded text-white text-xs
                              bg-gradient-to-r from-blue-500 to-blue-700
                              hover:from-blue-600 hover:to-blue-800"
@@ -1966,7 +1989,7 @@ function HistoryTable({ data, goTo, isAMDashboard }) {
               </Td>
               <Td>
                 <button
-                  onClick={() => goTo(`/cl/submissions/${item.id}?viewOnly=true`)}
+                  onClick={() => goTo(`/futura/cl/submissions/${item.id}?viewOnly=true`)}
                   className="px-3 py-1 rounded text-white text-xs
                              bg-gradient-to-r from-gray-500 to-gray-700
                              hover:from-gray-600 hover:to-gray-800"
@@ -2030,7 +2053,7 @@ function DepartmentTrackingTable({ data, goTo }) {
                 </td>
                 <td className="px-3 py-2">
                   <button
-                    onClick={() => goTo(`/cl/submissions/${item.id}?viewOnly=true`)}
+                    onClick={() => goTo(`/futura/cl/submissions/${item.id}?viewOnly=true`)}
                     className="px-3 py-1 rounded text-white text-xs whitespace-nowrap
                                bg-gradient-to-r from-indigo-500 to-indigo-700
                                hover:from-indigo-600 hover:to-indigo-800"
@@ -2076,7 +2099,7 @@ function NotificationModal({ open, notification, onProceed, onClose }) {
         }
 
         // Manager review links: check current status via manager APIs
-        if (url.includes('/cl/manager/')) {
+        if (url.includes('/futura/cl/manager/')) {
           const clean = String(url).split('?')[0].split('#')[0];
           const parts = clean.split('/').filter(Boolean);
           const id = parts[parts.length - 1];
@@ -2538,7 +2561,7 @@ function EmployeeCard({ employee, goTo }) {
   return (
     <button
       type="button"
-      onClick={() => employee.latestCL && goTo(`/cl/submissions/${employee.latestCL.id}?viewOnly=true`)}
+      onClick={() => employee.latestCL && goTo(`/futura/cl/submissions/${employee.latestCL.id}?viewOnly=true`)}
       className="relative border border-gray-200 border-l-4 border-l-blue-400 rounded-sm pl-3 pr-4 py-4 text-left shadow-sm transition
         flex gap-3 items-start bg-white hover:shadow-md hover:-translate-y-0.5"
     >
@@ -2622,7 +2645,7 @@ function EmployeeListItem({ employee, goTo }) {
   return (
     <button
       type="button"
-      onClick={() => employee.latestCL && goTo(`/cl/submissions/${employee.latestCL.id}?viewOnly=true`)}
+      onClick={() => employee.latestCL && goTo(`/futura/cl/submissions/${employee.latestCL.id}?viewOnly=true`)}
       className="w-full border border-gray-200 border-l-4 border-l-blue-400 rounded-sm pl-3 pr-4 py-3 text-left shadow-sm transition
         flex gap-3 items-center bg-white hover:shadow-md hover:bg-gray-50"
     >

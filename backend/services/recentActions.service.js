@@ -30,42 +30,32 @@ async function getRecentActions(actorId, limit = 20, module = null) {
     return [];
   }
 
+  // Multi-role aware: gather every role this user holds (user_roles + primary).
+  const [roleRows] = await db.query(
+    `SELECT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?`,
+    [actorId]
+  );
+  const roleSet = new Set(roleRows.map((r) => r.name));
+  if (user.role) roleSet.add(user.role);
+
   let sql = '';
   let params = [];
 
-  // Filter based on role and employee assignment
-  if (user.role === 'Manager') {
-    // Manager sees only their own actions - not actions by other roles
+  // HR has the broadest view (department AM/HR actions). Everyone else (incl.
+  // Manager/AM) sees only their own actions.
+  if (roleSet.has('HR')) {
     sql = `
-      SELECT ra.id, ra.module, ra.title, ra.description, ra.url, ra.created_at, 
+      SELECT ra.id, ra.module, ra.title, ra.description, ra.url, ra.created_at,
              u.name as actor_name, u.role as actor_role
       FROM recent_actions ra
       JOIN users u ON ra.actor_id = u.id
-      WHERE ra.actor_id = ?
-    `;
-    params = [actorId];
-  } else if (user.role === 'AM') {
-    // AM sees only their own actions - not actions by other roles
-    sql = `
-      SELECT ra.id, ra.module, ra.title, ra.description, ra.url, ra.created_at, 
-             u.name as actor_name, u.role as actor_role
-      FROM recent_actions ra
-      JOIN users u ON ra.actor_id = u.id
-      WHERE ra.actor_id = ?
-    `;
-    params = [actorId];
-  } else if (user.role === 'HR') {
-    // HR sees all actions (keep existing logic)
-    sql = `
-      SELECT ra.id, ra.module, ra.title, ra.description, ra.url, ra.created_at, 
-             u.name as actor_name, u.role as actor_role
-      FROM recent_actions ra
-      JOIN users u ON ra.actor_id = u.id
-      WHERE (ra.actor_id = ? OR (u.department_id = ? AND u.role IN ('AM', 'HR')))
+      WHERE (ra.actor_id = ? OR (u.department_id = ? AND (
+              u.role IN ('AM', 'HR') OR u.id IN (
+                SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+                WHERE r.name IN ('AM', 'HR')))))
     `;
     params = [actorId, user.department_id];
   } else {
-    // For other roles, just show their own actions
     sql = `
       SELECT ra.id, ra.module, ra.title, ra.description, ra.url, ra.created_at,
              u.name as actor_name, u.role as actor_role

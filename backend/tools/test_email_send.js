@@ -1,3 +1,4 @@
+require('dotenv').config({ path: __dirname + '/../.env' });
 // backend/tools/test_email_send.js
 // Usage:
 //  node backend/tools/test_email_send.js [recipient@example.com]

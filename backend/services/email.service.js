@@ -142,7 +142,11 @@ async function getSupervisorEmail(clId) {
 // =====================================================
 async function getHREmails() {
   const [rows] = await db.query(
-    `SELECT id, email, name FROM users WHERE role = 'HR'`
+    `SELECT id, email, name FROM users
+      WHERE role = 'HR' OR id IN (
+        SELECT ur.user_id FROM user_roles ur
+        JOIN roles r ON r.id = ur.role_id
+        WHERE r.name = 'HR')`
   );
   return rows || [];
 }

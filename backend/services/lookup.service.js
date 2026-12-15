@@ -114,8 +114,11 @@ async function getSupervisorsByDepartment(departmentId) {
       name,
       email
     FROM users
-    WHERE department_id = ? 
-      AND role = 'Supervisor'
+    WHERE department_id = ?
+      AND (role = 'Supervisor' OR id IN (
+            SELECT ur.user_id FROM user_roles ur
+            JOIN roles r ON r.id = ur.role_id
+            WHERE r.name = 'Supervisor'))
       AND is_active = 1
     ORDER BY name ASC
     `,
@@ -137,8 +140,11 @@ async function getManagersByDepartment(departmentId) {
       name,
       email
     FROM users
-    WHERE department_id = ? 
-      AND role = 'Manager'
+    WHERE department_id = ?
+      AND (role = 'Manager' OR id IN (
+            SELECT ur.user_id FROM user_roles ur
+            JOIN roles r ON r.id = ur.role_id
+            WHERE r.name = 'Manager'))
       AND is_active = 1
     ORDER BY name ASC
     `,
@@ -160,8 +166,11 @@ async function getAMsByDepartment(departmentId) {
       name,
       email
     FROM users
-    WHERE department_id = ? 
-      AND role = 'AM'
+    WHERE department_id = ?
+      AND (role = 'AM' OR id IN (
+            SELECT ur.user_id FROM user_roles ur
+            JOIN roles r ON r.id = ur.role_id
+            WHERE r.name = 'AM'))
       AND is_active = 1
     ORDER BY name ASC
     `,

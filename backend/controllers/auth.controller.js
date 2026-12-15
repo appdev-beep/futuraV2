@@ -8,7 +8,8 @@ function signToken(user) {
     employee_id: user.employee_id,
     name: user.name,
     email: user.email,
-    role: user.role,
+    role: user.role,                       // primary role (backward compat)
+    roles: user.roles || [user.role],      // full set of roles (multi-role)
     position_id: user.position_id,
     department_id: user.department_id
   };
@@ -23,6 +24,8 @@ function signToken(user) {
 async function login(req, res, next) {
   try {
     const { email, password } = req.body;
+
+    console.log("✅ V2 LOGIN CONTROLLER RUNNING");
 
     if (!email || !password) {
       return res.status(400).json({ message: 'Email and password are required' });

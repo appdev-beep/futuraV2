@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../api/client';
 import Modal from '../../components/Modal';
 import { displayStatus } from '../../utils/statusHelper';
+import { competencyLabel } from '../../utils/competencyLabel';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 
@@ -38,12 +39,13 @@ function HRReviewCLPage() {
   useEffect(() => {
     const stored = localStorage.getItem('user');
     if (!stored) {
-      window.location.href = '/login';
+      window.location.href = '/futura/login';
       return;
     }
 
     const parsed = JSON.parse(stored);
-    if (parsed.role !== 'HR' && parsed.role !== 'Admin') {
+    const myRoles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : [parsed.role];
+    if (!myRoles.some((r) => ['HR', 'Admin'].includes(r))) {
       showModal('Access Denied', 'Only HR can review CLs.', 'error');
       setTimeout(() => window.location.href = '/', 2000);
       return;
@@ -86,7 +88,7 @@ function HRReviewCLPage() {
 
   function goBack() {
     // Force a fresh load of the HR dashboard to ensure summaries refresh
-    window.location.href = '/hr?reload=' + Date.now();
+    window.location.href = '/futura/hr?reload=' + Date.now();
   }
 
   // ==========================
@@ -579,7 +581,7 @@ function HRReviewCLPage() {
                   <tbody className="bg-white">
                     {items.map((it) => (
                       <tr key={it.id} className="border-t border-slate-100">
-                        <td className="px-2 py-1 text-slate-800">{it.competency_name}</td>
+                        <td className="px-2 py-1 text-slate-800">{competencyLabel(it.competency_name, it.competency_area)}</td>
                         <td className="px-2 py-1 text-slate-700">{it.mplr_level || it.required_level}</td>
                         <td className="px-2 py-1 text-slate-700">{it.assigned_level}</td>
                         <td className="px-2 py-1 text-slate-700">{Number(it.weight || 0).toFixed(2)}</td>

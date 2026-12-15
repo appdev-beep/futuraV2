@@ -39,7 +39,9 @@ router.post('/upload', requireAuth, upload.single('pdf'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
     // Return path relative to backend root consistent with existing references
-    const pdfPath = path.join('uploads', 'idp', req.file.filename);
+    // Return a URL-style (forward-slash) path so it works in <a href> / static
+    // serving on any OS (path.join would use backslashes on Windows).
+    const pdfPath = ['uploads', 'idp', req.file.filename].join('/');
     res.json({ message: 'PDF uploaded successfully', pdf_path: pdfPath });
   } catch (err) {
     res.status(500).json({ message: err.message });

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../api/client";
 import Modal from '../../components/Modal';
 import { displayStatus } from '../../constants/statusConstants';
+import { competencyLabel } from '../../utils/competencyLabel';
 import { 
   MagnifyingGlassIcon, 
   Squares2X2Icon, 
@@ -85,10 +86,11 @@ function StartCLPage() {
   // ===============================
   useEffect(() => {
     const stored = localStorage.getItem("user");
-    if (!stored) return (window.location.href = "/login");
+    if (!stored) return (window.location.href = "/futura/login");
 
     const parsed = JSON.parse(stored);
-    if (!supervisorRoles.includes(parsed.role)) {
+    const myRoles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : [parsed.role];
+    if (!myRoles.some((r) => supervisorRoles.includes(r))) {
       showAlertModal('Access Denied', 'Only Supervisors, AM, Manager, or HR can start CL.', 'error');
       setTimeout(() => window.location.href = '/', 2000);
       return;
@@ -111,11 +113,13 @@ function StartCLPage() {
         const data = await apiRequest("/api/users", { method: "GET" });
 
         // Filter employees who are directly supervised by current user
-        const filtered = (data || []).filter(
-          (u) =>
-            u.role === "Employee" &&
-            Number(u.supervisor_id) === Number(currentUser.id)
+        const filtered = (data || []).filter((u) => {
+        const targetRoles = Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role];
+        return (
+          targetRoles.includes("Employee") &&
+          Number(u.supervisor_id) === Number(currentUser.id)
         );
+      });
 
         const enriched = await Promise.all(
           filtered.map(async (emp) => {
@@ -395,7 +399,7 @@ function StartCLPage() {
       });
 
       showAlertModal('Success', `CL Created + Saved + Submitted.\nCL ID: ${clId}`, 'success');
-      setTimeout(() => window.location.href = "/supervisor", 2000);
+      setTimeout(() => window.location.href = "/futura/supervisor", 2000);
     } catch (e) {
       console.error(e);
       setError(e.message || "Failed to start CL.");
@@ -461,7 +465,7 @@ function StartCLPage() {
             </p>
           </div>
           <button
-            onClick={() => (window.location.href = "/supervisor")}
+            onClick={() => (window.location.href = "/futura/supervisor")}
             className="px-4 py-2 border border-slate-200 rounded-md text-sm text-slate-700 bg-white hover:bg-slate-50 shadow-sm"
           >
             ← Back
@@ -841,7 +845,7 @@ function StartCLPage() {
                         <tbody className="bg-white">
                           {competencies.map((c, i) => (
                             <tr key={c.competency_id} className="border-t border-slate-100">
-                              <td className="px-2 py-1 text-slate-800">{c.name}</td>
+                              <td className="px-2 py-1 text-slate-800">{competencyLabel(c.name, c.competency_area)}</td>
 
                               <td className="px-2 py-1">
                                 <input
@@ -1022,13 +1026,13 @@ function StartCLPage() {
                             <tbody className="divide-y divide-gray-200">
                               {selectedCLDetails.items.map((item, idx) => (
                                 <tr key={idx} className="hover:bg-gray-50">
-                                  <td className="px-4 py-3 text-gray-800">{item.competency_name || 'N/A'}</td>
+                                  <td className="px-4 py-3 text-gray-800">{competencyLabel(item.competency_name, item.competency_area)}</td>
                                   <td className="px-4 py-3 text-center text-gray-700">{item.weight || 0}%</td>
                                   <td className="px-4 py-3 text-center text-gray-700">{item.mplr || 'N/A'}</td>
                                   <td className="px-4 py-3 text-center font-medium text-blue-600">{item.assigned_level || 'N/A'}</td>
                                   <td className="px-4 py-3 text-center font-semibold text-green-600">{((item.weight / 100) * item.assigned_level).toFixed(2)}</td>
                                   <td className="px-4 py-3 text-gray-700 text-xs">{item.justification || '-'}</td>
-                                  <td className="px-4 py-3 text-center">{item.pdf_path ? (<a href={`${import.meta.env.VITE_API_BASE_URL}${item.pdf_path}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 underline text-xs">View</a>) : (<span className="text-gray-400 text-xs">-</span>)}</td>
+                                  <td className="px-4 py-3 text-center">{item.pdf_path ? (<a href={`${import.meta.env.VITE_API_BASE_URL}/${String(item.pdf_path).replace(/\\/g, '/').replace(/^\/+/, '')}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 underline text-xs">View</a>) : (<span className="text-gray-400 text-xs">-</span>)}</td>
                                 </tr>
                               ))}
                             </tbody>

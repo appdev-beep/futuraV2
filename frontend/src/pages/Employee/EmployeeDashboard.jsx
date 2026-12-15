@@ -17,8 +17,9 @@ import {
   AcademicCapIcon,
 } from '@heroicons/react/24/outline';
 import '../../index.css';
-import '../../App.css'; 
+import '../../App.css';
 import { displayStatus } from '../../utils/statusHelper';
+import { RoleSwitcher } from '../../components';
 
 function EmployeeDashboard() {
   const [user, setUser] = useState(null);
@@ -65,13 +66,15 @@ function EmployeeDashboard() {
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
     if (!storedUser) {
-      window.location.href = '/login';
+      window.location.href = '/futura/login';
       return;
     }
 
     const parsed = JSON.parse(storedUser);
 
-    if (parsed.role !== 'Employee') {
+    // Multi-role aware: allow if the user HOLDS the Employee role.
+    const myRoles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : [parsed.role];
+    if (!myRoles.includes('Employee')) {
       window.location.href = '/';
       return;
     }
@@ -294,7 +297,7 @@ function EmployeeDashboard() {
       cancelText: 'Cancel',
       onConfirm: () => {
         localStorage.clear();
-        window.location.href = '/login';
+        window.location.href = '/futura/login';
       },
     });
   }
@@ -596,7 +599,8 @@ function EmployeeDashboard() {
                 </p>
               </div>
 
-              <div>
+              <div className="flex items-center gap-3">
+                <RoleSwitcher />
                 <button
                   onClick={openProfileModal}
                   title="View profile"
@@ -819,7 +823,7 @@ function EmployeeDashboard() {
                             <Td>
                               <button
                                 type="button"
-                                onClick={() => goTo(`/employee/idp/${h.id}?viewOnly=true`)}
+                                onClick={() => goTo(`/futura/employee/idp/${h.id}?viewOnly=true`)}
                                 className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-700 shadow-sm hover:shadow transition"
                               >
                                 <DocumentTextIcon className="w-4 h-4" />
@@ -887,7 +891,7 @@ function EmployeeDashboard() {
                             <Td>
                               <button
                                 type="button"
-                                onClick={() => goTo(`/cl/employee/review/${item.id}`)}
+                                onClick={() => goTo(`/futura/cl/employee/review/${item.id}`)}
                                 className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm hover:shadow transition"
                               >
                                 <DocumentTextIcon className="w-4 h-4" />
@@ -1072,7 +1076,7 @@ function EmployeeDashboard() {
                               </Td>
                               <Td>
                                 <button
-                                  onClick={() => goTo(`/cl/employee/review/${cl.id}`)}
+                                  onClick={() => goTo(`/futura/cl/employee/review/${cl.id}`)}
                                   className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm hover:shadow transition"
                                 >
                                   <DocumentTextIcon className="w-4 h-4" />
@@ -1139,7 +1143,7 @@ function EmployeeDashboard() {
                               </Td>
                               <Td>
                                 <button
-                                  onClick={() => goTo(`/employee/idp/${h.id}`)}
+                                  onClick={() => goTo(`/futura/employee/idp/${h.id}`)}
                                   className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-700 shadow-sm hover:shadow transition"
                                 >
                                   <DocumentTextIcon className="w-4 h-4" />
